@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>가락시장 사입 도우미</title>
+<style>
+  :root{
+    --bg:#0b1220; --surface:#121b2e; --surface-2:#1a2540; --line:#25324f;
+    --ink:#eef2ff; --sub:#93a2c2; --accent:#4f8cff; --accent-ink:#08122b; --danger:#ff6b6b;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  body{ padding-bottom:24px; }
+  h1{ font-size:18px; text-align:center; padding:14px 10px 10px; margin:0; }
+  .wrap{ max-width:640px; margin:0 auto; padding:0 12px; }
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid var(--line);
+    background:var(--surface-2); color:var(--ink); border-radius:12px; padding:12px 14px; font-size:15px; font-weight:700;
+    cursor:pointer; }
+  .btn.accent{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  .btn.danger{ background:transparent; color:var(--danger); border-color:var(--danger); }
+  .btn.block{ width:100%; }
+  .btn.sm{ padding:8px 10px; font-size:13px; }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; }
+  input[type=text]{ width:100%; background:var(--surface-2); border:1px solid var(--line); color:var(--ink);
+    border-radius:10px; padding:11px 12px; font-size:15px; }
+  .vendor-item{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; background:var(--surface-2); border:1px solid var(--line);
+    border-radius:12px; padding:10px 10px; margin-bottom:8px; opacity:0.68; }
+  .phone-row{ flex-basis:100%; display:flex; gap:6px; margin-top:2px; }
+  .phone-row input{ flex:1; background:var(--surface); border:1px solid var(--line); color:var(--ink);
+    border-radius:10px; padding:9px 10px; font-size:14px; }
+  .vendor-item .name{ flex:1; font-weight:700; font-size:15px; }
+  .vendor-item .status{ font-size:12px; color:var(--sub); }
+  .vendor-item.done{ border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--surface-2)); opacity:1; }
+  .vendor-item.done .status{ color:var(--accent); }
+  .badge-dot{ width:22px; height:22px; border-radius:50%; flex:0 0 auto; display:flex; align-items:center;
+    justify-content:center; font-size:13px; background:var(--surface); border:1px solid var(--line); }
+  .vendor-item.done .badge-dot{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  .vendor-item.sending{ border-color:#ffc400; background:color-mix(in srgb, #ffc400 16%, var(--surface-2)); }
+  .order-arrows{ display:flex; flex-direction:column; gap:2px; }
+  .order-arrows button{ background:none; border:none; color:var(--sub); font-size:14px; cursor:pointer; padding:2px 4px; }
+  .hidden{ display:none !important; }
+  .empty{ color:var(--sub); font-size:14px; text-align:center; padding:16px 0; }
+  .hint{ font-size:12px; color:var(--sub); margin-bottom:4px; }
+  .kakao-suggest{ position:absolute; left:0; right:0; top:100%; z-index:20; background:var(--surface-2); border:1px solid var(--line); border-radius:10px; margin-top:-4px; max-height:180px; overflow-y:auto; box-shadow:0 6px 16px rgba(0,0,0,0.4); }
+  .kakao-suggest.hidden{ display:none; }
+  .kakao-suggest-item{ padding:10px 12px; font-size:14px; border-bottom:1px solid var(--line); }
+  .kakao-suggest-item:last-child{ border-bottom:none; }
+  .kakao-suggest-item:active{ background:var(--accent); color:#fff; }
+  #cropStage{ position:relative; width:100%; max-height:65vh; overflow:auto; -webkit-overflow-scrolling:touch;
+    border-radius:12px; background:#000; margin-top:10px; }
+  #cropWrap{ position:relative; }
+  #cropWrap img{ display:block; width:100%; height:auto; user-select:none; -webkit-user-drag:none; }
+  #cropBox{ position:absolute; border:2px solid var(--accent); background:rgba(79,140,255,0.18); display:none; pointer-events:none; }
+  #cropDot{ position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%;
+    background:var(--accent); box-shadow:0 0 0 4px rgba(255,255,255,0.5); display:none; pointer-events:none; }
+  .crop-handle{ position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%;
+    background:var(--accent); border:3px solid #fff; display:none; z-index:5; touch-action:none; }
+  .zoom-hint{ font-size:12px; color:var(--sub); margin:2px 0 8px; }
+  .viewer-body{ touch-action:none; }
+  .viewer-body-inner{ transform-origin:0 0; }
+  .viewer{ position:fixed; inset:0; background:#000; z-index:50; display:flex; flex-direction:column; }
+  .viewer-top{ display:flex; align-items:center; justify-content:space-between; padding:10px 12px;
+    background:#0b1220; border-bottom:1px solid var(--line); }
+  .viewer-top .vname{ font-size:17px; font-weight:800; }
+  .viewer-top .idx{ font-size:12px; color:var(--sub); }
+  .viewer-body{ flex:1; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#000; }
+  .viewer-body img{ width:100%; height:auto; display:block; transform-origin:center center; will-change:transform; }
+  .viewer-nav{ display:flex; gap:10px; padding:10px 12px; background:#0b1220; border-top:1px solid var(--line); }
+  .viewer-nav .btn{ flex:1; font-size:20px; padding:14px; }
+  .step-title{ font-size:13px; color:var(--sub); font-weight:700; margin-bottom:8px; }
+  .top-actions{ display:flex; justify-content:flex-end; margin-bottom:8px; }
+  #toast{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1a2540;
+    border:1px solid var(--accent); color:var(--ink); padding:12px 16px; border-radius:12px; font-size:14px;
+    max-width:86%; text-align:center; z-index:100; opacity:0; pointer-events:none; transition:opacity .2s; }
+  #toast.show{ opacity:1; }
+  .excel-vendor{ background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:10px 10px; margin-bottom:8px; }
+  .excel-vendor .name{ font-weight:800; font-size:15px; margin-bottom:6px; }
+  .excel-item{ display:flex; align-items:flex-start; gap:0.5em; padding:0.4em 0.15em; border-top:1px solid var(--line); }
+  .excel-item:first-of-type{ border-top:none; }
+  .excel-item input[type=checkbox]{ width:1.25em; height:1.25em; margin-top:0.05em; flex:none; }
+  .excel-item-multi{ padding:0.4em 0.15em; border-top:1px solid var(--line); }
+  .excel-item-multi:first-of-type{ border-top:none; }
+  .excel-item-multi-head{ display:flex; align-items:flex-start; gap:0.5em; margin-bottom:4px; }
+  .excel-item-multi-head .itext{ flex:1; font-size:0.875em; font-weight:700; }
+  .excel-item-multi.picked .itext{ text-decoration:line-through; color:var(--sub); }
+  .excel-subitem{ display:flex; align-items:center; gap:0.5em; padding:0.3em 0.15em 0.3em 1.2em; }
+  .excel-subitem input[type=checkbox]{ width:1.15em; height:1.15em; flex:none; }
+  .excel-subitem .qty{ font-size:0.85em; }
+  .excel-subitem.picked .qty{ text-decoration:line-through; color:var(--sub); }
+  .chk-wrap{ flex:none; display:flex; align-items:center; padding:0.3em; margin:-0.3em 0 -0.3em -0.3em; }
+  .mark-plus{ opacity:0.6; margin:0 1px; }
+  .mark-tap{ padding:1px 4px; border-radius:999px; border:2px solid transparent; cursor:pointer; }
+  .mark-tap.marked{ border-color:#ffc400; font-weight:800; }
+  .excel-item .itext{ flex:1; font-size:0.875em; }
+  .excel-item.picked .itext{ text-decoration:line-through; color:var(--sub); }
+  .excel-item .qty{ font-size:0.875em; color:var(--sub); flex:none; }
+  .excel-item.qty-warn .qty{ color:var(--danger); font-weight:800; }
+  .excel-item.qty-warn .itext{ font-weight:800; }
+  .excel-item.kakao-added{ background:rgba(255,196,0,0.12); border-left:3px solid #ffc400; border-radius:6px; padding-left:0.4em; margin-left:-0.15em; }
+  .excel-item.kakao-added .itext{ color:#ffb300; font-weight:700; }
+  #excelDetailBody{ touch-action:pan-y; }
+  #kakaoAddBody{ touch-action:pan-y; }
+  .excel-selectall{ display:flex; align-items:center; gap:8px; padding:8px 12px; background:#0b1220; border-top:1px solid var(--line); font-size:14px; font-weight:700; }
+  .excel-selectall input[type=checkbox]{ width:20px; height:20px; }
+  .excel-summary{ font-size:12px; color:var(--sub); margin:4px 0 8px; }
+  .excel-vendor.done{ border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--surface-2)); }
+  .ambig-row{ background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:10px; }
+  .ambig-row .atext{ font-weight:800; font-size:15px; margin-bottom:8px; }
+  .ambig-row .achoices{ display:flex; flex-wrap:wrap; gap:8px; }
+  .ambig-row .achoice{ flex:1; min-width:96px; padding:10px 6px; border-radius:10px; border:1px solid var(--line); background:transparent; color:var(--fg); font-size:13px; font-weight:700; }
+  .ambig-row .achoice.picked{ border-color:var(--accent); background:color-mix(in srgb, var(--accent) 22%, transparent); }
+  .tabbar{ position:sticky; top:0; z-index:20; display:grid; grid-template-columns:repeat(4,1fr); gap:6px;
+    background:var(--bg); padding:8px 2px; margin:0 0 10px; border-bottom:1px solid var(--line); }
+  .tab-btn{ background:var(--surface); color:var(--sub); border:1px solid var(--line); border-radius:10px;
+    padding:8px 3px; font-size:11.5px; font-weight:700; white-space:normal; text-align:center;
+    overflow:hidden; text-overflow:ellipsis; line-height:1.3; word-break:keep-all; }
+  @media (max-width:420px){ .tab-btn{ font-size:10.5px; padding:7px 2px; } }
+  .tab-btn.active{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  .call-btn{ display:inline-flex; align-items:center; justify-content:center; flex:none;
+    min-width:40px; height:28px; padding:0 8px; border-radius:14px; background:#34c759; border:none;
+    color:#fff; font-size:11px; font-weight:800; letter-spacing:0.5px; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🥬 가락시장 사입 도우미</h1>
+
+  <div class="tabbar" id="tabbar">
+    <button type="button" class="tab-btn" data-tab="tabFile">📥 파일등록</button>
+    <button type="button" class="tab-btn" data-tab="tabToday">🛒 금일사입업체</button>
+    <button type="button" class="tab-btn" data-tab="tabRegister">➕ 업체등록</button>
+    <button type="button" class="tab-btn" data-tab="tabVendorList">📒 업체목록</button>
+  </div>
+
+  <div id="tabFile" class="tabpage">
+    <div class="card" id="excelCard">
+      <div class="step-title">엑셀 파일로 자동 불러오기 (있으면 이걸로)</div>
+      <input type="file" id="excelInput" accept=".xlsx,.xls,.xlsm">
+      <button type="button" class="btn sm" id="excelPreviewBtn" style="margin-top:8px; display:none;">📄 파일원본보기</button>
+    </div>
+
+    <div class="card" id="uploadCard">
+      <div class="step-title">오늘 받은 사입 목록 사진 (엑셀이 없을 때)</div>
+      <input type="file" id="fileInput" accept="image/*" multiple>
+      <div id="imgTabs" class="row" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <div id="tabToday" class="tabpage hidden">
+    <div class="card">
+      <div class="step-title">금일 사입업체 (거래처별 품목)</div>
+      <div id="excelSummary" class="excel-summary"></div>
+      <button type="button" class="btn sm" id="kakaoAddOpenBtn" style="margin-bottom:8px;">💬 카톡 추가주문 넣기</button>
+      <button type="button" class="btn sm accent" id="bulkSmsOpenBtn" style="margin-bottom:8px;">📨 일괄 발주 메세지</button>
+      <div id="excelList"></div>
+    </div>
+  </div>
+
+  <div class="viewer hidden" id="bulkSmsModal">
+    <div class="viewer-top">
+      <div><div class="vname">📨 일괄 발주 메세지</div><div class="idx">업체목록에서 체크해둔 곳 중, 오늘 품목 있고 번호도 등록된 곳만 보여줘요</div></div>
+      <button class="btn sm" id="bulkSmsCloseBtn">닫기</button>
+    </div>
+    <div id="bulkSmsBody" style="padding:10px;"></div>
+  </div>
+
+  <div class="viewer hidden" id="kakaoAddModal">
+    <div class="viewer-top">
+      <div><div class="vname">💬 카톡 추가주문 넣기</div><div class="idx">카톡으로 들어온 추가 주문을 바로 품목에 넣어요</div></div>
+      <button class="btn sm" id="kakaoAddCloseBtn">닫기</button>
+    </div>
+    <div class="viewer-body" id="kakaoAddBody" style="overflow-y:auto; display:block; padding:12px;">
+      <div class="hint">카톡 메시지를 그대로 복사해서 아래에 붙여넣어줘(여러 줄 한번에 가능). 예: "다농에 찹쌀가루 1킬로 추가요"</div>
+      <textarea id="kakaoAddText" placeholder="예시: 다농에 찹쌀가루 1킬로 추가요&#10;우주식품 멸치 2박스 추가" style="width:100%; min-height:110px; margin-top:8px;"></textarea>
+      <button type="button" class="btn sm accent" id="kakaoAddParseBtn" style="margin-top:8px;">자동 분석</button>
+      <button type="button" class="btn sm" id="kakaoAddManualBtn" style="margin-top:8px;">✏️ 직접 입력으로 추가</button>
+      <div id="kakaoAddReview" style="margin-top:12px;"></div>
+      <button type="button" class="btn accent" id="kakaoAddCommitBtn" style="width:100%; margin-top:12px; display:none;">업체목록에 추가하기</button>
+    </div>
+  </div>
+
+  <datalist id="vendorNameDatalist"></datalist>
+
+  <div id="tabRegister" class="tabpage hidden">
+    <div class="card">
+      <div class="step-title">업체등록 (사진 자르기 모드에서 쓸 거래처)</div>
+      <div class="row" id="addVendorRow" style="margin-bottom:10px;">
+        <input type="text" id="addVendorInput" placeholder="새 거래처 이름" style="flex:1;">
+        <button class="btn accent sm" id="addVendorBtn">추가</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tabVendorList" class="tabpage hidden">
+    <div class="card hidden" id="cropCard">
+      <div class="step-title">거래처 자리 표시하기</div>
+      <div class="zoom-hint">두 손가락으로 오므리고 펴서 확대/축소 가능 · 표에서 <b>왼쪽 위</b> 콕, <b>오른쪽 아래</b> 콕 (두 번 터치) · 찍은 후엔 파란 점을 끌어서 미세 조정 가능</div>
+      <div class="row" style="margin-bottom:8px;">
+        <button class="btn sm" id="zoom100Btn">100%</button>
+        <button class="btn sm" id="zoom160Btn">160%</button>
+        <button class="btn sm" id="zoom220Btn">220%</button>
+        <button class="btn sm" id="cropResetPointsBtn">다시 찍기</button>
+      </div>
+      <div id="cropStage">
+        <div id="cropWrap">
+          <img id="cropImg">
+          <div id="cropBox"></div>
+          <div id="cropDot"></div>
+          <div id="cropHandleTL" class="crop-handle"></div>
+          <div id="cropHandleBR" class="crop-handle"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn sm" id="cropCancelBtn">취소</button>
+        <button class="btn accent sm" id="cropSaveBtn">이 자리로 저장</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="vendorSummary" class="zoom-hint"></div>
+      <div id="vendorList"></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn accent block" id="startViewerBtn">📖 순서대로 보기 시작</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer hidden" id="viewer">
+  <div class="viewer-top">
+    <div><div class="vname" id="viewerName"></div><div class="idx" id="viewerIdx"></div></div>
+    <button class="btn sm" id="viewerCloseBtn">닫기</button>
+  </div>
+  <div class="viewer-body" id="viewerBody">
+    <img id="viewerImg">
+  </div>
+  <div class="viewer-nav">
+    <button class="btn" id="viewerPrevBtn">‹ 이전</button>
+    <button class="btn" id="viewerNextBtn">다음 ›</button>
+  </div>
+</div>
+
+<div class="viewer hidden" id="excelDetail">
+  <div class="viewer-top">
+    <div><div class="vname" id="excelDetailName"></div><div class="idx" id="excelDetailSummary"></div></div>
+    <button class="btn sm" id="excelDetailCloseBtn">닫기</button>
+  </div>
+  <label class="excel-selectall">
+    <input type="checkbox" id="excelSelectAllCb">
+    <span>전체 선택 / 해제</span>
+  </label>
+  <div class="viewer-body" id="excelDetailBody" style="overflow-y:auto; display:block; padding:12px;"></div>
+</div>
+
+<div class="viewer hidden" id="excelPreview">
+  <div class="viewer-top">
+    <div><div class="vname">파일 원본보기</div><div class="idx" id="excelPreviewFileName"></div></div>
+    <button class="btn sm" id="excelPreviewCloseBtn">닫기</button>
+  </div>
+  <div class="row" id="excelPreviewTabs" style="padding:8px 12px 0; gap:6px; flex-wrap:wrap;"></div>
+  <div class="zoom-hint" style="padding:0 12px;">두 손가락으로 오므리고 펴서 확대/축소 가능 · 화면이 잘리면 좌우로 넘겨서 보세요</div>
+  <div class="viewer-body" id="excelPreviewBody" style="overflow:auto; display:block; padding:12px; touch-action:pan-x pan-y; align-items:normal; justify-content:normal;"></div>
+</div>
+
+<div class="viewer hidden" id="excelAmbiguous">
+  <div class="viewer-top">
+    <div><div class="vname">확인이 필요해요</div><div class="idx">업체목록에 없는 줄이에요. 업체명인지 추가설명인지 골라주세요.</div></div>
+  </div>
+  <div class="viewer-body" id="excelAmbiguousBody" style="overflow-y:auto; display:block; padding:12px;"></div>
+  <div class="viewer-nav">
+    <button class="btn accent" id="excelAmbiguousConfirmBtn">이대로 적용</button>
+  </div>
+</div>
+
+<div class="viewer hidden" id="excelIssues">
+  <div class="viewer-top">
+    <div><div class="vname">⚠️ 확인해보세요</div><div class="idx">자동 대조 결과예요</div></div>
+    <button class="btn sm" id="excelIssuesCloseBtn">닫기</button>
+  </div>
+  <div class="viewer-body" id="excelIssuesBody" style="overflow-y:auto; display:block; padding:12px;"></div>
+  <div class="viewer-nav">
+    <button class="btn accent" id="excelIssuesOpenOrigBtn">📄 원본보기 열기</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+  'use strict';
+
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+  function alert(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2400);
+  }
+
+  // ---------- 뒤로가기(휴대폰 뒤로가기 버튼/제스처)로 화면 닫기 ----------
+  // 원래는 원본보기/품목보기 같은 전체화면이 떠있는 채로 뒤로가기를 누르면 그대로 앱이
+  // 꺼져버렸음(연 화면 기록이 브라우저 히스토리에 없어서). 인터넷 브라우저처럼 뒤로가기를
+  // 누르면 방금 연 화면만 닫히고 그 전 화면으로 돌아가게, 화면 열 때마다 히스토리를 하나씩
+  // 쌓고 뒤로가기(popstate)가 오면 그 화면을 닫아주는 방식으로 바꿈.
+  // 화면을 코드에서(닫기 버튼 눌러서) 닫을 때도 반드시 이 쪽 함수를 통해서 닫아야
+  // 쌓아둔 히스토리 개수랑 실제 열린 화면 개수가 안 맞아지는 걸 막을 수 있음.
+  // id -> 실제로 화면을 숨기고 뒷정리하는 함수(예: 품목보기는 닫을 때 목록도 다시 그려줘야 함).
+  // 등록 안 해두면 그냥 기본으로 classList에 hidden만 붙임.
+  var garakModalClosers = {};
+  function garakRegisterModalCloser(id, closeFn){ garakModalClosers[id] = closeFn; }
+  function garakDefaultClose(id){
+    var el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  }
+  function garakOpenModal(id){
+    var el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
+    history.pushState({ garakModal: id }, '');
+  }
+  function garakCloseModal(id){
+    var el = document.getElementById(id);
+    if (el && el.classList.contains('hidden')) return; // 이미 닫혀있으면 아무것도 안 함
+    if (history.state && history.state.garakModal === id){
+      // 뒤로 가면 popstate 핸들러가 실제로 화면을 숨김 — 히스토리 개수를 맞추기 위해
+      // 여기서 직접 숨기지 않고 history.back()으로 처리함.
+      history.back();
+    } else {
+      (garakModalClosers[id] || function(){ garakDefaultClose(id); })();
+    }
+  }
+  window.addEventListener('popstate', function(){
+    var allIds = ['excelDetail', 'excelPreview', 'excelAmbiguous', 'excelIssues', 'viewer', 'cropCard', 'kakaoAddModal', 'bulkSmsModal'];
+    for (var i = 0; i < allIds.length; i++){
+      var mid = allIds[i];
+      var el = document.getElementById(mid);
+      if (el && !el.classList.contains('hidden')){
+        (garakModalClosers[mid] || function(){ garakDefaultClose(mid); })();
+        return; // 한 번에 하나만 닫음(맨 위에 떠있던 화면 하나)
+      }
+    }
+  });
+
+  // 자정이 아니라 "아침 10시"를 하루의 경계로 삼는다. 가락시장 사입 작업은 보통 한밤중~새벽 사이에
+  // 이어서 하는 경우가 많은데, 딱 자정(00:00)에 초기화해버리면 작업 도중에 날짜가 바뀌면서
+  // 하던 게 통째로 날아가버림. 그래서 아침 10시 전까지는 아직 "어제 작업"으로 쳐서 안 지워지게 함.
+  function todayStr(){
+    var d = new Date();
+    if (d.getHours() < 10) d.setDate(d.getDate() - 1);
+    return d.toDateString();
+  }
+
+  var VENDOR_KEY = 'garak.vendorOrder.v1';
+  var CROPS_KEY = 'garak.crops.v1';
+  var DATE_KEY = 'garak.date.v1';
+  var PHONE_KEY = 'garak.vendorPhones.v1';
+  var ALIAS_KEY = 'garak.vendorAliases.v1';
+  var BULK_SMS_KEY = 'garak.bulkSmsVendors.v1';
+
+  // 업체목록 탭에서 "항상 일괄 발주 메세지 보낼 업체"로 체크해둔 곳들. 업체 자체(이름) 기준으로
+  // 저장해두고(엑셀을 새로 불러와도 유지됨), 금일사입업체 탭에서 "일괄 발주 메세지" 버튼 누르면
+  // 여기 체크된 업체 중 오늘 품목이 있고 번호도 등록된 곳만 골라서 하나씩 문자 보낼 수 있게 보여줌.
+  function loadBulkSmsVendors(){
+    try { return JSON.parse(localStorage.getItem(BULK_SMS_KEY) || '{}'); } catch(e){ return {}; }
+  }
+  function saveBulkSmsVendors(map){
+    try { localStorage.setItem(BULK_SMS_KEY, JSON.stringify(map)); } catch(e){}
+  }
+
+  // 업체명 별칭 — 경리가 정식 이름 대신 다르게(오타·축약·엉뚱한 이름 등) 적는 경우에도 같은
+  // 업체로 자동 인식시키기 위함. 정식 이름은 그대로 두고, 쉼표로 구분해서 여러 개 등록 가능.
+  function loadAliases(){
+    try { return JSON.parse(localStorage.getItem(ALIAS_KEY) || '{}'); } catch(e){ return {}; }
+  }
+  function saveAliases(map){
+    try { localStorage.setItem(ALIAS_KEY, JSON.stringify(map)); } catch(e){}
+  }
+  function getAliasList(vendorName){
+    var raw = (vendorAliases[vendorName] || '').trim();
+    if (!raw) return [];
+    return raw.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+  }
+
+  function loadPhones(){
+    try { return JSON.parse(localStorage.getItem(PHONE_KEY) || '{}'); } catch(e){ return {}; }
+  }
+  function savePhones(map){
+    try { localStorage.setItem(PHONE_KEY, JSON.stringify(map)); } catch(e){}
+  }
+
+  function loadVendorOrder(){
+    try { return JSON.parse(localStorage.getItem(VENDOR_KEY) || '[]'); } catch(e){ return []; }
+  }
+  function saveVendorOrder(list){
+    try { localStorage.setItem(VENDOR_KEY, JSON.stringify(list)); } catch(e){}
+    renderVendorDatalist();
+  }
+  // 업체명 입력칸(카톡 추가주문 등)에서 앞글자를 치면 자동완성이 뜨게 해줌.
+  // "업체목록"(사진 표시용, vendorOrder)뿐 아니라, 오늘 불러온 엑셀의 모든 그룹(가락시장 안의
+  // 개별 업체들은 물론, 제이엘엠·이모유통처럼 시트 자체가 통째로 업체명인 경우까지) 전부 합쳐서
+  // 보여줌 — 안 그러면 가락시장 그룹 안 업체만 뜨고 다른 탭 업체는 자동완성에서 빠짐.
+  function getAllKnownVendorNames(){
+    var names = vendorOrder.slice();
+    (excelGroups || []).forEach(function(g){
+      g.vendors.forEach(function(v){ if (names.indexOf(v.name) === -1) names.push(v.name); });
+    });
+    return names;
+  }
+  function renderVendorDatalist(){
+    var dl = document.getElementById('vendorNameDatalist');
+    if (!dl) return;
+    dl.innerHTML = getAllKnownVendorNames().map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('');
+  }
+  function loadCrops(){
+    var savedDate = localStorage.getItem(DATE_KEY);
+    if (savedDate !== todayStr()) return {};
+    try { return JSON.parse(localStorage.getItem(CROPS_KEY) || '{}'); } catch(e){ return {}; }
+  }
+  function saveCrops(map){
+    try {
+      localStorage.setItem(CROPS_KEY, JSON.stringify(map));
+      localStorage.setItem(DATE_KEY, todayStr());
+    } catch(e){
+      // 용량 초과 등으로 저장 실패해도 화면 동작에는 지장 없게 조용히 무시함.
+    }
+  }
+
+  // 올린 원본 사진도 임시로 저장해둠 — 폰 브라우저가 메모리 때문에 화면을 새로고침해서
+  // "사진이 사라지는" 경우를 대비한 것. 용량을 줄이기 위해 살짝 압축해서 저장함.
+  var SRC_KEY = 'garak.sourceImages.v1';
+  function loadSourceImagesStorage(){
+    var savedDate = localStorage.getItem(DATE_KEY);
+    if (savedDate !== todayStr()) return [];
+    try { return JSON.parse(localStorage.getItem(SRC_KEY) || '[]'); } catch(e){ return []; }
+  }
+  function saveSourceImagesStorage(){
+    try {
+      var list = sourceImages.map(function(s){ return s.storedDataUrl; }).filter(Boolean);
+      localStorage.setItem(SRC_KEY, JSON.stringify(list));
+      localStorage.setItem(DATE_KEY, todayStr());
+    } catch(e){
+      // 사진이 커서 저장 공간이 부족하면 조용히 실패시킴 (지금 화면에서 쓰는 덴 지장 없음).
+    }
+  }
+  function makeStoredDataUrl(img){
+    var maxW = 1600;
+    var scale = Math.min(1, maxW / img.naturalWidth);
+    var w = Math.max(1, Math.round(img.naturalWidth * scale));
+    var h = Math.max(1, Math.round(img.naturalHeight * scale));
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+
+  // 폰 카메라 원본(요즘은 5000만 화소 넘는 것도 흔함)을 그대로 붙들고 있으면 그만큼 처리할 때마다
+  // 실패할 확률이 높아지고 메모리도 많이 먹는다. 그래서 사진을 불러오자마자 한 번만 적당한 크기로
+  // 줄여서(가리키는 글씨는 충분히 읽힐 정도), 그 이후로는 앱 전체가 이 작은 사진만 다루게 한다.
+  var WORK_MAX_W = 1800;
+  function shrinkImageTo(img, maxW, quality, cb){
+    try {
+      var scale = Math.min(1, maxW / img.naturalWidth);
+      var w = Math.max(1, Math.round(img.naturalWidth * scale));
+      var h = Math.max(1, Math.round(img.naturalHeight * scale));
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      var dataUrl = c.toDataURL('image/jpeg', quality);
+      var im2 = new Image();
+      im2.onload = function(){ cb(im2, dataUrl); };
+      im2.onerror = function(){ cb(null, null); };
+      im2.src = dataUrl;
+    } catch(e){
+      cb(null, null);
+    }
+  }
+
+  var vendorOrder = loadVendorOrder(); // ["다농마트","우주식품", ...]
+  var vendorPhones = loadPhones(); // { "다농마트": "0224070450", ... }
+  var vendorAliases = loadAliases(); // { "대흥수산": "대양수산, 대흥상회" }
+  var bulkSmsVendors = loadBulkSmsVendors(); // { "다농마트": true, ... }
+  var editingPhoneIndex = null;
+  var editingAliasIndex = null;
+  var editingNameIndex = null;
+  var crops = loadCrops(); // { "다농마트": {dataUrl, srcIndex}, ... }
+  var sourceImages = []; // [{img, url}] 오늘 올린 원본 사진들
+  var currentSourceIndex = 0;
+  var pendingVendorName = null;
+
+  // ---------- 엑셀 파일로 자동 불러오기 ----------
+  // 회사에서 보내주는 발주서 엑셀(가락시장 시트: A/C/E열에 거래처명, 바로 오른쪽 칸에 수량이
+  // 있으면 품목, 없으면 새 거래처 이름 / 제이엘엠 시트: 순번·품목·수량 3칸)을 그대로 읽어서
+  // 거래처별 품목 목록을 자동으로 만들어준다. 사진 자르기 작업을 통째로 건너뛸 수 있음.
+  var EXCEL_DATA_KEY = 'garak.excelData.v1';
+  var EXCEL_PICK_KEY = 'garak.excelPicks.v1';
+  var EXCEL_MARK_KEY = 'garak.excelMarks.v1';
+  // 별도 버튼 없이, 파싱된 거래처를 항상 "업체목록"(vendorOrder, 층별로 미리 정리해둔 순서)
+  // 기준으로 자동 정렬한다. 업체목록에 없는(새로 생긴) 거래처는 원래 엑셀에 나온 순서 그대로
+  // 맨 뒤에 붙는다. 업체목록 자체를 층별로 한 번 정리해두면 매일 자동으로 그 순서를 따라간다.
+  // 엑셀에 적힌 이름("우주 식품(02-407-0450)")과 업체목록에 등록된 이름("우주식품")이
+  // 띄어쓰기·전화번호 유무 때문에 똑같지 않을 수 있어서, 공백/괄호(전화번호 등)를 지우고
+  // 비교한다. 그래도 정확히 안 맞으면 한쪽이 다른 쪽을 포함하는지(부분 일치)까지 확인한다.
+  function normalizeVendorName(s){
+    return String(s || '')
+      .replace(/\([^)]*\)/g, '') // 괄호 안 내용(전화번호, 부가설명 등) 제거
+      .replace(/\s+/g, '')       // 공백 제거
+      .trim();
+  }
+  // 업체목록에 등록해둔 전화번호를(있으면) 이름으로 찾아준다. 이름 표기가 정확히 안 맞아도
+  // sortVendorsByVendorList와 같은 방식(공백/괄호 제거 후 비교, 그다음 부분 일치)으로 찾는다.
+  // 예전 버그로 저장돼있을 수 있는 "undefined"/"null" 글자는 번호가 없는 것으로 취급함.
+  function cleanPhoneValue(v){
+    v = (v || '').trim();
+    if (!v || v === 'undefined' || v === 'null') return '';
+    return v;
+  }
+  function findPhoneForVendor(name){
+    var norm = normalizeVendorName(name);
+    var keys = Object.keys(vendorPhones);
+    for (var i = 0; i < keys.length; i++){
+      var p1 = cleanPhoneValue(vendorPhones[keys[i]]);
+      if (normalizeVendorName(keys[i]) === norm && p1) return p1;
+    }
+    for (var j = 0; j < keys.length; j++){
+      var nk = normalizeVendorName(keys[j]);
+      var p2 = cleanPhoneValue(vendorPhones[keys[j]]);
+      if (nk && norm && p2 && (norm.indexOf(nk) !== -1 || nk.indexOf(norm) !== -1)) return p2;
+    }
+    return '';
+  }
+
+  function sortVendorsByVendorList(vendors){
+    var normOrder = vendorOrder.map(normalizeVendorName);
+    var withIdx = vendors.map(function(v, i){
+      var norm = normalizeVendorName(v.name);
+      var pos = normOrder.indexOf(norm);
+      if (pos === -1){
+        // 정확히 안 맞으면 부분 일치(한쪽이 한쪽을 포함)로 한 번 더 찾아봄
+        for (var k = 0; k < normOrder.length; k++){
+          if (normOrder[k] && norm && (norm.indexOf(normOrder[k]) !== -1 || normOrder[k].indexOf(norm) !== -1)){
+            pos = k; break;
+          }
+        }
+      }
+      return { v: v, key: pos === -1 ? (1e6 + i) : pos };
+    });
+    withIdx.sort(function(a, b){ return a.key - b.key; });
+    return withIdx.map(function(x){ return x.v; });
+  }
+  // 예전에 저장된 데이터에 "특이사항"/"거래처 출고목록" 같은 메모용 시트가 이미 그룹으로
+  // 끼어있을 수 있으니, 불러올 때마다 한 번 더 걸러준다.
+  var NON_VENDOR_GROUP_NAMES = ['특이사항', '출고목록', '출고품목'];
+  // 시트/그룹 이름에 "출고목록"처럼 핵심 단어가 들어있기만 하면 걸러낸다(띄어쓰기 유무 등
+  // 표기가 조금씩 달라도 다 걸러지도록 정확히 일치하는지가 아니라 "포함"으로 검사함).
+  function isNonVendorGroupName(name){
+    var n = (name || '').replace(/\s+/g, '');
+    return NON_VENDOR_GROUP_NAMES.some(function(key){ return n.indexOf(key) !== -1; });
+  }
+  function loadExcelData(){
+    var savedDate = localStorage.getItem(DATE_KEY);
+    if (savedDate !== todayStr()) return null;
+    var data;
+    try { data = JSON.parse(localStorage.getItem(EXCEL_DATA_KEY) || 'null'); } catch(e){ return null; }
+    if (data && data.length){
+      data = data.filter(function(g){ return !isNonVendorGroupName(g.groupName); });
+    }
+    return data;
+  }
+  function saveExcelData(data){
+    try {
+      localStorage.setItem(EXCEL_DATA_KEY, JSON.stringify(data));
+      localStorage.setItem(DATE_KEY, todayStr());
+    } catch(e){}
+  }
+  function loadExcelPicks(){
+    var savedDate = localStorage.getItem(DATE_KEY);
+    if (savedDate !== todayStr()) return {};
+    try { return JSON.parse(localStorage.getItem(EXCEL_PICK_KEY) || '{}'); } catch(e){ return {}; }
+  }
+  function saveExcelPicks(map){
+    try { localStorage.setItem(EXCEL_PICK_KEY, JSON.stringify(map)); } catch(e){}
+  }
+  // 체크(픽킹 완료)랑은 완전히 별개로, 글자 위에 손으로 동그라미 쳐두는 표시. 엑셀에 품목칸/
+  // 수량칸이 뒤바뀐 업체(예: 충무/금길수산)처럼 자동으로 "수량 묶음"을 못 알아보는 경우에,
+  // 사람이 직접 숫자마다 동그라미를 쳐서 표시해두는 용도. 토글 방식이라 같은 자리를 다시
+  // 탭하면 지워짐(별도 지우개 없이 탭한 자리가 곧 지우개).
+  function loadExcelMarks(){
+    var savedDate = localStorage.getItem(DATE_KEY);
+    if (savedDate !== todayStr()) return {};
+    try { return JSON.parse(localStorage.getItem(EXCEL_MARK_KEY) || '{}'); } catch(e){ return {}; }
+  }
+  function saveExcelMarks(map){
+    try { localStorage.setItem(EXCEL_MARK_KEY, JSON.stringify(map)); } catch(e){}
+  }
+  var excelGroups = loadExcelData(); // [{groupName, vendors:[{name, items:[{text, qty}]}]}]
+  var excelPicks = loadExcelPicks(); // { "거래처명||품목명": true }
+  var excelMarks = loadExcelMarks(); // { "거래처명||i||품목명::필드::토큰순번": true }
+  var excelDetailOpenName = null; // 지금 "품목보기"로 열려있는 거래처 이름(그룹명 포함)
+
+  function clean(v){ return (v === null || v === undefined) ? '' : String(v).trim(); }
+
+  // 수량칸이 "2*3" 처럼 수식(곱셈 등)이었는데, 원본 파일에 계산된 결과값이 캐시되어 있지 않아서
+  // (엑셀이 아닌 다른 프로그램으로 만든 .xls 파일에서 종종 발생) 수식 글자 그대로("*" 포함)가
+  // 값으로 읽히는 경우가 있음. 실제 화면(원본보기)에는 계산된 숫자로 보일 수 있는데 자동 인식
+  // 결과에는 "*"가 낀 수식 텍스트가 그대로 나오는 버그의 원인. 숫자/사칙연산 기호만 있으면
+  // 직접 계산해서 순수 숫자로 바꿔준다.
+  function resolveQtyText(qtyCell){
+    var s = clean(qtyCell && qtyCell.v);
+    if (!s) return s;
+    var isNumericCell = qtyCell && qtyCell.t === 'n';
+    if (!isNumericCell && /[*/+\-]/.test(s) && /^[\d\s+\-*/().]+$/.test(s)){
+      try {
+        var calc = Function('"use strict"; return (' + s + ')')();
+        if (typeof calc === 'number' && isFinite(calc)) return String(calc);
+      } catch(e){ /* 계산 실패하면 원래 글자 그대로 둠 */ }
+    }
+    return s;
+  }
+
+  // 수량칸에 숫자/글자 없이 "*" 같은 표시만 "단독으로" 달랑 있는 경우만 수량이 비어있는 것으로
+  // 취급한다. "12*21"이나 "1kg*3팩"처럼 숫자·글자랑 "*"가 같이 쓰인 건 정상적인 수량 표기(곱셈
+  // 표시 등)이니까 그냥 품목으로 둠 — 매번 확인창 뜨면 번거로우니, 정말 "*"만 단독으로 있어서
+  // 수량인지 아닌지 알 수 없는 경우에만 물어보게 좁혀놓음.
+  function isMarkerOnlyText(s){
+    return !!s && !/[0-9\p{L}]/u.test(s);
+  }
+
+  // 가락시장 시트: A,C,E(그리고 있으면 그 뒤로도 두 칸씩)를 각각 하나의 "레인"으로 보고,
+  // 레인 안에서 위->아래로 훑으면서, 옆칸(수량)이 비어있으면 "새 거래처 이름"으로, 옆칸에
+  // 뭔가 적혀 있으면 "그 거래처의 품목"으로 본다. 품목이 하나도 안 붙은 거래처(빈 구분선,
+  // 이름만 있고 아직 안 적힌 곳 등)는 자동으로 걸러진다.
+  // 업체명이 아니라 "~해주세요", "있으면 ~로 구입" 같은 추가설명(메모) 줄인지 대충 판별.
+  // 업체목록에 없는 줄이 나왔을 때 "업체명"/"추가설명" 중 뭘 기본값으로 미리 골라둘지 정하는 용도로만 씀
+  // (최종 판단은 사용자가 직접 확인창에서 고름).
+  function looksLikeNoteText(s){
+    if (!s) return false;
+    if (s.length > 14) return true;
+    if (/\s/.test(s)) return true;
+    if (/[~!?.…]/.test(s)) return true;
+    if (/(해주세요|주세요|해주|부탁|있으면|없으면|참고)/.test(s)) return true;
+    return false;
+  }
+
+  // 수량 없는 줄의 텍스트가 "업체목록"(vendorOrder)에 등록된 업체명과 같은지 확인.
+  // sortVendorsByVendorList와 같은 방식: 공백/괄호(전화번호 등) 지우고 비교, 정확히 안 맞으면 부분 일치까지 확인.
+  // 맞으면 업체목록에 등록된 정식 이름을 돌려줌(엑셀에 적힌 표기가 조금 달라도 목록 이름으로 통일됨).
+  // 업체별로 "정식 이름 + 등록해둔 별칭들"을 전부 정규화해서 돌려줌. 별칭도 정식 이름과
+  // 똑같이 매칭 대상이 되므로, 경리가 다르게 적어도(오타, 줄임말, 엉뚱한 다른 이름 등) 같은
+  // 업체로 인식시킬 수 있음(정식 이름 자체는 안 바꿔도 됨).
+  function vendorMatchCandidates(vendorName){
+    var list = [normalizeVendorName(vendorName)];
+    getAliasList(vendorName).forEach(function(a){
+      var n = normalizeVendorName(a);
+      if (n) list.push(n);
+    });
+    return list;
+  }
+  function matchVendorName(text, allowPartial){
+    var norm = normalizeVendorName(text);
+    if (!norm) return null;
+    for (var i = 0; i < vendorOrder.length; i++){
+      if (vendorMatchCandidates(vendorOrder[i]).indexOf(norm) !== -1) return vendorOrder[i];
+    }
+    // 부분 일치는 수량이 없는(업체명일 가능성이 있는) 줄에서만 허용한다. 옆 수량칸에 실제
+    // 수량이 적혀있으면 그 줄은 확실히 품목 줄이라, "볼어묵(냉동/유창)(1KG)"처럼 품목명 안에
+    // 업체명 글자(유창)가 우연히 들어있어도 업체로 오인하면 안 됨(실제 사례: 이 때문에 "유창"
+    // 업체가 중간에 또 새로 시작된 것처럼 잘못 쪼개짐).
+    if (!allowPartial) return null;
+    // 부분 일치는 "셀에 적힌 글자가 등록된 업체명(또는 별칭) 전체를 포함하는" 방향으로만 허용한다
+    // (예: "우주 식품(02-407-0450)"이 등록된 "우주식품"을 통째로 포함). 반대 방향(등록된 업체명이
+    // 셀 글자를 포함)까지 허용하면, "이탈리안드레싱(위쉬본)..." 같은 긴 품목명 안에 짧은 업체명 한
+    // 조각이 우연히 들어있을 때도 업체로 잘못 인식해버리는 문제가 있었음.
+    for (var k = 0; k < vendorOrder.length; k++){
+      var candidates = vendorMatchCandidates(vendorOrder[k]);
+      for (var c = 0; c < candidates.length; c++){
+        // 업체명(별칭 포함)이 한 글자짜리면 거의 모든 품목명에 우연히 끼어있어서(예: "돼지목살"
+        // 안에 한 글자가 들어있다고 업체로 오인) 위험하니, 두 글자 이상일 때만 부분 일치를 허용함.
+        if (candidates[c] && candidates[c].length >= 2 && norm.indexOf(candidates[c]) !== -1) return vendorOrder[k];
+      }
+    }
+    return null;
+  }
+
+  // 엑셀에서 "숨긴 행"으로 처리된 줄은 건너뛴다. 경리가 이미 끝났거나 취소된 품목을 지우지
+  // 않고 행만 숨겨두는 경우가 있는데, 엑셀 프로그램으로 열면 안 보이는 그 줄이 우리 앱에는
+  // 그냥 셀 값이 있는 보통 줄로 읽혀서 "원본엔 없는데 불러온 데는 있는" 유령 품목이 생기는
+  // 원인이었음(실제 사례: 포기김치(중국)(숙성)(10KG) 줄이 숨겨져 있었는데 그대로 읽힘).
+  function isHiddenRow(sheet, r){
+    var rows = sheet['!rows'];
+    return !!(rows && rows[r] && rows[r].hidden);
+  }
+
+  // 가락시장 시트를 훑어서 각 레인(A/C/E...열)을 토큰 배열로 만든다.
+  // 수량이 있으면 품목, 수량이 없으면: 업체목록에 있는 이름이면 바로 "업체"로 확정,
+  // 업체목록에 없으면 "ambiguous"로 남겨두고 나중에 사용자에게 업체명인지 추가설명인지 물어본다.
+  function scanLaneSheet(sheet){
+    var range = XLSX.utils.decode_range(sheet['!ref']);
+    var lanes = [];
+    for (var itemCol = range.s.c; itemCol <= range.e.c; itemCol += 2){
+      var qtyCol = itemCol + 1;
+      var lane = [];
+      for (var r = range.s.r; r <= range.e.r; r++){
+        if (isHiddenRow(sheet, r)) continue;
+        var itemCell = sheet[XLSX.utils.encode_cell({ r: r, c: itemCol })];
+        var qtyCell = sheet[XLSX.utils.encode_cell({ r: r, c: qtyCol })];
+        var itemV = clean(itemCell && itemCell.v);
+        var qtyV = resolveQtyText(qtyCell);
+        if (!itemV || itemV === '품목' || itemV === '수량'){
+          // 품목칸은 비어있는데 수량칸에만 값이 있는 경우 — 원래는 있으면 안 되는 모양이라
+          // 칸이 밀렸거나 잘못 적힌 걸 수 있음. 나중에 검증 결과에 띄워주기 위해 기록해둠.
+          if (itemV !== '품목' && qtyV && qtyV !== '품목' && qtyV !== '수량' && !isMarkerOnlyText(qtyV)){
+            lane.push({ kind: 'orphanQty', text: qtyV, row: r });
+          }
+          continue;
+        }
+        // 업체목록(vendorOrder)에 정식으로 등록된 이름이면, 옆 수량칸에 뭐가 들어있든(경리가 실수로
+        // 찍은 "*" 같은 표시, 엉뚱한 숫자/글자 등) 무조건 업체명으로 확정한다. 등록된 업체명은
+        // 애초에 수량칸이 비어있어야 정상이라, 거기 뭔가 적혀있다고 품목으로 오인하면 안 됨.
+        // (업체목록에 없는 이름일 때만 기존처럼 수량칸 유무로 업체/품목을 가려서 물어본다.)
+        var hasRealQty = !!(qtyV && qtyV !== '품목' && qtyV !== '수량' && !isMarkerOnlyText(qtyV));
+        var matchedVendor = matchVendorName(itemV, !hasRealQty);
+        if (matchedVendor){
+          lane.push({ kind: 'vendor', text: matchedVendor, row: r });
+        } else if (!qtyV || qtyV === '품목' || qtyV === '수량' || isMarkerOnlyText(qtyV)){
+          lane.push({ kind: 'ambiguous', text: itemV, row: r, resolution: looksLikeNoteText(itemV) ? 'note' : 'vendor' });
+        } else {
+          lane.push({ kind: 'item', text: itemV, qty: qtyV, row: r });
+        }
+      }
+      if (lane.length){
+        markAutoResolvedAmbiguous(lane);
+        lanes.push(lane);
+      }
+    }
+    return lanes;
+  }
+
+  // 업체목록에 없는(ambiguous) 줄이라도, 그 바로 다음(다음 헤더성 줄이 나오기 전까지)에
+  // 품목(수량 있는 줄)이 하나도 안 따라오면 "업체명"이든 "추가설명"이든 결과가 똑같다
+  // (업체로 잡아도 품목 0개라 자동으로 버려지고, 설명으로 붙일 대상 품목도 이후엔 안 생김).
+  // 그래서 이런 줄(시트 제목, "기타사입" 같은 구분선, 맨 아래 관계없는 목록 등)은 사용자에게
+  // 묻지 않고 조용히 무시(업체명으로 처리 → 품목 0개라 자동 제외)한다.
+  // 진짜로 결과가 달라지는, 뒤에 품목이 딸려오는 줄만 사용자에게 물어본다.
+  // "바로 위/아래"로 인정해줄 줄 간격. 엑셀에서 빈 줄이 실제로는 존재하지 않고 그냥 건너뛰기 때문에
+  // (빈 줄엔 토큰이 안 생김), 단순히 "배열상 바로 앞/뒤 토큰"만 보면 저 멀리 떨어진 무관한 줄도
+  // 품목 바로 옆인 것처럼 착각할 수 있다. 그래서 실제 엑셀 행 번호 차이가 이 값 이내일 때만
+  // "진짜로 붙어있다"고 본다.
+  var ROW_ADJACENCY = 1;
+  function markAutoResolvedAmbiguous(lane){
+    for (var i = 0; i < lane.length; i++){
+      var tok = lane[i];
+      if (tok.kind !== 'ambiguous') continue;
+
+      // 바로 다음/이전 줄이 또 "추가설명처럼 보이는" ambiguous 줄(예: "두께1cm정도...비정량")이면
+      // 그건 하드 경계가 아니라 그냥 딸려있는 설명일 가능성이 높으니 건너뛰고 그 너머까지 본다.
+      // (여기서 안 건너뛰면, "품목 / 설명줄 / 품목" 순서로 올 때 가운데 설명줄 때문에 양쪽 다
+      // "근처에 품목 없음"으로 착각해서, 진짜로는 물어봐야 할 줄을 조용히 업체로 확정해버리는
+      // 사고가 남 — "돼지목살" 바로 다음 줄이 설명줄이고, 그 다음 다음 줄에 진짜 품목(우민찌 등)이
+      // 있던 실제 사례에서 발견됨).
+      var hasFollowingItem = false;
+      var cursorRow = tok.row;
+      for (var j = i + 1; j < lane.length; j++){
+        var nxt = lane[j];
+        if (nxt.row - cursorRow > ROW_ADJACENCY) break; // 줄 간격이 벌어지면 더 이상 안 붙어있는 것
+        if (nxt.kind === 'item'){ hasFollowingItem = true; break; }
+        if (nxt.kind === 'vendor') break; // 확실한 새 업체 시작 — 경계로 인정
+        if (nxt.kind === 'ambiguous'){
+          if (nxt.resolution !== 'note') break; // 노트처럼 안 보이면 거기서 진짜 경계로 침
+          cursorRow = nxt.row; // 노트처럼 보이면 건너뛰고 계속 확인
+        }
+      }
+      // 바로 위 줄이 "진짜 업체명"(kind==='vendor', 업체목록에 등록된 이름)이면, 이 줄은 그
+      // 업체 밑에 처음 나오는 줄일 가능성이 매우 높다(실제 사례: "아침해찬" 바로 다음 줄에
+      // 수량칸 없이 "석박지(5kg)... 1박스"처럼 글자 안에 수량이 섞여있는 품목이 와서, 그게
+      // "추가설명"으로 조용히 버려지는 바람에 아래 딸린 품목이 하나도 없는 "아침해찬"이 품목
+      // 0개짜리 업체로 통째로 사라져버린 적이 있었음). 그래서 품목(item)뿐 아니라 업체명 바로
+      // 다음 줄도 "물어봐야 하는" 줄로 친다.
+      var hasPrecedingItem = false;
+      cursorRow = tok.row;
+      for (var k = i - 1; k >= 0; k--){
+        var prev = lane[k];
+        if (cursorRow - prev.row > ROW_ADJACENCY) break;
+        if (prev.kind === 'item' || prev.kind === 'vendor'){ hasPrecedingItem = true; break; }
+        if (prev.kind === 'ambiguous'){
+          if (prev.resolution !== 'note') break;
+          cursorRow = prev.row;
+        }
+      }
+
+      // 앞뒤로 바로 붙어있는 품목이 하나도 없으면(위에 붙일 것도, 아래로 딸려올 것도 없음)
+      // 업체명으로 보든 추가설명으로 보든 결과가 똑같다(둘 다 품목 0개로 조용히 사라짐) → 안 물어봄.
+      // 둘 중 하나라도 있으면 실제로 결과가 달라지므로 반드시 물어본다.
+      // (주의: "추가설명처럼 보인다"는 이유만으로 뒤에 붙어있는 품목을 안 보고 넘어가면, 그 품목이
+      // 엉뚱하게 이 줄을 업체명 삼아 딸려들어가 버리는 사고가 날 수 있어서 항상 양쪽 다 확인해야 함)
+      var matters = hasPrecedingItem || hasFollowingItem;
+      if (!matters){
+        tok.autoResolved = true;
+        // 글자 생김새가 "추가설명"처럼 보이는 줄이면 안 물어볼 때도 'note'로 남겨둔다('vendor'로
+        // 바꿔버리면 조용히 새 업체 경계가 생겨서, 혹시 이 줄 뒤로 멀리(바로 옆이 아니게) 떨어진
+        // 진짜 품목들이 있을 때 엉뚱한 업체 밑으로 끊겨 들어가거나 통째로 사라지는 사고가 날 수
+        // 있음 — 'note'는 그런 부작용이 없어서 항상 더 안전한 기본값임).
+        tok.resolution = looksLikeNoteText(tok.text) ? 'note' : 'vendor';
+      }
+    }
+  }
+
+  // ambiguous 토큰들에 정해진 resolution('vendor'/'note'/'item')을 반영해서 최종 업체 목록을 만든다.
+  // 'vendor'로 정하면 거기서부터 새 업체가 시작되고, 'note'로 정하면 바로 위 품목의 추가설명으로 붙고,
+  // 'item'으로 정하면(수량 없이) 지금 업체의 품목 하나로 그냥 추가된다.
+  // vendors 만들면서, 동시에 "원본이랑 자동인식 결과가 안 맞을 수 있는" 이상 신호들을 모아둔다.
+  // (issues는 finishExcelLoad에서 사용자에게 "확인해보세요" 형태로 보여줌)
+  function buildVendorsFromLanes(lanes, issues){
+    issues = issues || [];
+    var vendors = [];
+    lanes.forEach(function(lane){
+      var cur = null;
+      lane.forEach(function(tok){
+        if (tok.kind === 'item'){
+          if (cur){
+            cur.items.push({ text: tok.text, qty: tok.qty });
+          } else {
+            // 업체명이 하나도 안 나온 상태에서 품목(수량 있는 줄)이 먼저 나온 경우 —
+            // 어느 업체 것인지 몰라서 통째로 버려짐. 흔히 시트 맨 위 첫 거래처명을
+            // 못 알아본 경우에 생김.
+            issues.push((tok.row + 1) + '행: "' + tok.text + '" — 앞에 업체명이 안 잡혀서 이 품목은 빠졌어요.');
+          }
+        } else if (tok.kind === 'vendor' || (tok.kind === 'ambiguous' && tok.resolution === 'vendor')){
+          // 업체목록에 등록된 진짜 업체명(kind==='vendor')은 오늘 주문이 없어서 품목이
+          // 0개인 게 아주 흔하고 정상적인 상황이라, 그런 것까지 "이상해요"라고 하면 매번
+          // 뜨는 잔소리가 돼버림 — 그래서 이 경우는 절대 경고하지 않음.
+          // 반대로, 업체목록엔 없는 애매한 줄인데 바로 옆에 품목이 있는 걸 확인해서 물어봤고
+          // (matters=true → autoResolved 아님) 그런데도 "업체명"으로 골랐는데 품목이 안 붙었으면,
+          // 뭔가 앞뒤가 안 맞는 거라 그건 그대로 경고함.
+          var expectItems = (tok.kind === 'ambiguous' && !tok.autoResolved);
+          cur = { name: tok.text, items: [], row: tok.row, expectItems: expectItems };
+          vendors.push(cur);
+        } else if (tok.kind === 'ambiguous' && tok.resolution === 'note'){
+          if (cur && cur.items.length){
+            var last = cur.items[cur.items.length - 1];
+            last.text = last.text + ' (' + tok.text + ')';
+          } else if (!tok.autoResolved){
+            // 사용자한테 직접 물어봐서 "추가설명"으로 고른 경우만 경고함. 안 물어보고 조용히
+            // 넘어가기로 한 줄(autoResolved — 시트 제목, "다농 마트" 같은 상단 구분줄 등)은
+            // 애초에 "물어볼 필요도 없이 결과가 똑같다"고 판단해서 건너뛴 거라, 거기다 대고
+            // "품목이 빠졌다"고 경고하면 오히려 헷갈림(실제로 아무 품목도 안 빠졌음).
+            issues.push((tok.row + 1) + '행: "' + tok.text + '" — 추가설명으로 붙일 앞 품목이 없어서 빠졌어요.');
+          }
+        } else if (tok.kind === 'ambiguous' && tok.resolution === 'item'){
+          if (cur) cur.items.push({ text: tok.text, qty: '수량확인' });
+        } else if (tok.kind === 'orphanQty'){
+          issues.push((tok.row + 1) + '행: 품목칸은 비어있는데 수량칸에 "' + tok.text + '"만 있어요. 칸이 밀렸을 수 있어요.');
+        }
+      });
+    });
+    vendors.forEach(function(v){
+      if (v.items.length === 0 && v.expectItems){
+        issues.push((v.row + 1) + '행: "' + v.name + '" 업체명 아래에 품목이 하나도 안 붙었어요.');
+      }
+    });
+    vendors = vendors.filter(function(v){ return v.items.length > 0; });
+    vendors.sort(function(a, b){ return a.row - b.row; });
+    return vendors;
+  }
+
+  function collectAmbiguousTokens(laneSheetEntries){
+    var list = [];
+    laneSheetEntries.forEach(function(entry){
+      entry.lanes.forEach(function(lane){
+        lane.forEach(function(tok){ if (tok.kind === 'ambiguous' && !tok.autoResolved) list.push(tok); });
+      });
+    });
+    return list;
+  }
+
+  // 제이엘엠 시트: 순번/품목/수량 3칸짜리 표. 거래처 구분이 따로 없고 시트 전체가 그 거래처 하나.
+  function parseSimpleSheet(sheet, vendorName){
+    var range = XLSX.utils.decode_range(sheet['!ref']);
+    var items = [];
+    for (var r = range.s.r; r <= range.e.r; r++){
+      if (isHiddenRow(sheet, r)) continue;
+      // 순번(첫 칸), 품목, 수량 순서로 되어있다고 보고 각 행에서 텍스트가 있는 칸과 그 다음 칸을 품목/수량으로 씀.
+      var rowVals = [], rowCells = [];
+      for (var c = range.s.c; c <= range.e.c; c++){
+        var cell = sheet[XLSX.utils.encode_cell({ r: r, c: c })];
+        rowVals.push(clean(cell && cell.v));
+        rowCells.push(cell);
+      }
+      // 순번(숫자)칸 다음의 첫 텍스트를 품목으로, 그 다음 비지 않은 칸을 수량으로 봄.
+      var HEADER_WORDS = ['품목', '수량', '순번'];
+      var itemText = '', qtyText = '';
+      for (var i = 0; i < rowVals.length; i++){
+        if (rowVals[i] && !/^\d+$/.test(rowVals[i]) && HEADER_WORDS.indexOf(rowVals[i]) === -1){
+          itemText = rowVals[i];
+          for (var j = i + 1; j < rowVals.length; j++){
+            if (rowVals[j] && HEADER_WORDS.indexOf(rowVals[j]) === -1) { qtyText = resolveQtyText(rowCells[j]); break; }
+          }
+          break;
+        }
+      }
+      if (itemText && qtyText) items.push({ text: itemText, qty: qtyText });
+    }
+    if (!items.length) return [];
+    return [{ name: vendorName, items: items }];
+  }
+
+  function finishExcelLoad(laneSheetEntries, jlmGroups){
+    var groups = jlmGroups.slice();
+    var issues = [];
+    laneSheetEntries.forEach(function(entry){
+      var vendors = buildVendorsFromLanes(entry.lanes, issues);
+      if (vendors.length) groups.push({ groupName: '가락시장', vendors: sortVendorsByVendorList(vendors) });
+    });
+    if (!groups.length){
+      alert('가락시장/제이엘엠 형식의 시트를 찾지 못했어요. 파일을 확인해주세요.');
+      return;
+    }
+    excelGroups = groups;
+    excelPicks = {}; // 새 파일을 올리면 오늘 체크 기록은 초기화
+    excelMarks = {}; // 동그라미 표시도 품목 순서가 달라질 수 있어서 같이 초기화
+    excelDetailOpenName = null;
+    saveExcelData(excelGroups);
+    saveExcelPicks(excelPicks);
+    saveExcelMarks(excelMarks);
+    renderExcelList();
+    renderVendorDatalist();
+    // 원본이랑 자동인식 결과를 사람이 일일이 대조 안 해도 되도록, 파싱 중에 모아둔
+    // "이상해 보이는 줄" 목록을 보여줌. 없으면 그냥 평소처럼 완료 알림만.
+    if (issues.length){
+      openExcelIssues(issues);
+    } else {
+      alert('엑셀에서 불러왔습니다. 확인해본 결과 이상한 부분은 없었어요.');
+    }
+  }
+
+  // 자동 검증 결과("확인해보세요") 창. 원본보기를 함께 열어서 바로 대조해볼 수 있게 버튼도 둠.
+  function openExcelIssues(issues){
+    var bodyEl = document.getElementById('excelIssuesBody');
+    bodyEl.innerHTML = '<div class="idx" style="margin-bottom:8px;">엑셀에서 불러왔어요. 다만 아래 ' + issues.length + '곳은 자동으로 처리가 잘 안 됐을 수 있어서 원본이랑 한번 대조해보시는 게 좋아요.</div>' +
+      issues.map(function(msg){ return '<div class="ambig-row"><div class="atext">' + escapeHtml(msg) + '</div></div>'; }).join('');
+    garakOpenModal('excelIssues');
+  }
+
+  // 업체목록에 없는(=애매한) 줄들을 사용자에게 보여주고 "업체명"/"추가설명"/"품목명"인지 고르게 한다.
+  // 기본 선택값은 looksLikeNoteText로 대충 미리 골라두고, 사용자가 눌러서 바꿀 수 있게 함.
+  function openAmbiguousResolver(ambiguousTokens, onConfirm){
+    var bodyEl = document.getElementById('excelAmbiguousBody');
+    bodyEl.innerHTML = ambiguousTokens.map(function(tok, i){
+      return '<div class="ambig-row">' +
+        '<div class="atext">' + escapeHtml(tok.text) + '</div>' +
+        '<div class="achoices">' +
+          '<button class="achoice' + (tok.resolution === 'vendor' ? ' picked' : '') + '" data-amb="' + i + '" data-val="vendor">업체명이에요</button>' +
+          '<button class="achoice' + (tok.resolution === 'note' ? ' picked' : '') + '" data-amb="' + i + '" data-val="note">추가설명이에요</button>' +
+          '<button class="achoice' + (tok.resolution === 'item' ? ' picked' : '') + '" data-amb="' + i + '" data-val="item">품목이에요(수량없음)</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    bodyEl.querySelectorAll('[data-amb]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var idx = +this.dataset.amb;
+        ambiguousTokens[idx].resolution = this.dataset.val;
+        bodyEl.querySelectorAll('[data-amb="' + idx + '"]').forEach(function(bb){
+          bb.classList.toggle('picked', bb.dataset.val === ambiguousTokens[idx].resolution);
+        });
+      });
+    });
+    garakOpenModal('excelAmbiguous');
+    var confirmBtn = document.getElementById('excelAmbiguousConfirmBtn');
+    confirmBtn.onclick = function(){
+      garakCloseModal('excelAmbiguous');
+      onConfirm();
+    };
+  }
+
+  function handleExcelFile(file){
+    var reader = new FileReader();
+    reader.onload = function(e){
+      try {
+        var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        var laneSheetEntries = []; // [{sheetName, lanes}] — 가락시장류 시트
+        var jlmGroups = [];
+        // 엑셀에 섞여있는 "특이사항"/"거래처 출고목록" 같은 메모·요약용 시트는 실제 거래처가
+        // 아니니까 그냥 건너뛴다. 가락시장/제이엘엠처럼 진짜 품목 데이터가 있는 시트만 읽음.
+        wb.SheetNames.forEach(function(sheetName){
+          var sheet = wb.Sheets[sheetName];
+          if (!sheet || !sheet['!ref']) return;
+          var trimmedName = sheetName.trim();
+          if (isNonVendorGroupName(trimmedName)) return;
+          if (sheetName.indexOf('가락') !== -1){
+            var lanes = scanLaneSheet(sheet);
+            if (lanes.length) laneSheetEntries.push({ sheetName: sheetName, lanes: lanes });
+          } else {
+            // "가락"이 안 들어간 시트는 전부 제이엘엠과 같은 방식(순번/품목/수량 3칸, 시트 전체가
+            // 업체 하나)으로 읽는다. 예전엔 "엘엠"이 이름에 들어간 시트만 읽어서, "이모유통"처럼
+            // 이름이 다른 시트는 통째로 조용히 무시되는 문제가 있었음.
+            var simpleVendors = parseSimpleSheet(sheet, sheetName.trim());
+            if (simpleVendors.length) jlmGroups.push({ groupName: sheetName.trim(), vendors: simpleVendors });
+          }
+        });
+        var ambiguous = collectAmbiguousTokens(laneSheetEntries);
+        if (ambiguous.length){
+          openAmbiguousResolver(ambiguous, function(){ finishExcelLoad(laneSheetEntries, jlmGroups); });
+        } else {
+          finishExcelLoad(laneSheetEntries, jlmGroups);
+        }
+      } catch(err){
+        alert('엑셀을 읽는 중 문제가 생겼어요: ' + (err && err.message || err));
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  // 이름이 완전히 같은 품목이 여러 줄로 따로 있을 수 있어서(예: 같은 재료를 두 번 나눠 적은 경우),
+  // 이름만으로 키를 만들면 서로 같은 취급이 되어 하나를 체크하면 다른 것도 같이 체크돼버린다.
+  // 그래서 줄 번호(itemIndex)까지 포함해서 각 줄이 항상 독립적으로 체크되게 한다.
+  function pickKey(vendorName, itemIndex, itemText){ return vendorName + '||' + itemIndex + '||' + itemText; }
+
+  // "2kg+5kg+5kg+2kg+1kg"처럼 수량칸에 "+"로 여러 묶음이 적혀있으면, 그게 사실 한 품목 안에
+  // 나눠서 들어오는 여러 건(예: 각각 다른 타이밍/차량으로 들어오는 물량)이라서, 하나로 뭉뚱그려
+  // 체크하면 안 되고 묶음별로 따로따로 체크할 수 있어야 함. 2개 이상으로 쪼개질 때만 "여러 건"으로
+  // 본다(그냥 숫자 하나짜리는 그대로 한 줄).
+  function qtyParts(qty){
+    var parts = String(qty || '').split('+').map(function(s){ return s.trim(); }).filter(Boolean);
+    return parts.length >= 2 ? parts : null;
+  }
+  function subPickKey(baseKey, partIdx){ return baseKey + '::' + partIdx; }
+  // 묶음으로 쪼개진 품목은, 그 안의 묶음을 전부 체크해야 "이 품목 완료"로 침.
+  function isItemFullyPicked(baseKey, parts){
+    if (!parts) return !!excelPicks[baseKey];
+    return parts.every(function(_, idx){ return !!excelPicks[subPickKey(baseKey, idx)]; });
+  }
+
+  function vendorDoneCount(v){
+    var done = 0;
+    v.items.forEach(function(it, i){
+      var key = pickKey(v.name, i, it.text);
+      if (isItemFullyPicked(key, qtyParts(it.qty))) done++;
+    });
+    return done;
+  }
+
+  // 첫 화면에는 오늘 품목이 있는 거래처 이름만, 내가 정해놓은 순서 그대로 쭉 보여주고,
+  // "품목보기"를 눌러야 그 거래처 품목 상세 화면으로 들어가게 함(쭉 늘어놓지 않음).
+  function renderExcelList(){
+    var listEl = document.getElementById('excelList');
+    var summaryEl = document.getElementById('excelSummary');
+    listEl.innerHTML = '';
+    if (!excelGroups || !excelGroups.length){
+      summaryEl.textContent = '';
+      return;
+    }
+    var totalItems = 0, pickedItems = 0;
+    excelGroups.forEach(function(group){
+      group.vendors.forEach(function(v){
+        v.items.forEach(function(it, i){
+          totalItems++;
+          var key = pickKey(v.name, i, it.text);
+          if (isItemFullyPicked(key, qtyParts(it.qty))) pickedItems++;
+        });
+      });
+    });
+    summaryEl.textContent = '픽킹 완료 ' + pickedItems + ' / 전체 ' + totalItems + '개 품목';
+
+    excelGroups.forEach(function(group){
+      var groupTitle = document.createElement('div');
+      groupTitle.className = 'step-title';
+      groupTitle.style.marginTop = '10px';
+      // "가락시장" 그룹만 오늘 사입해야 되는 업체 수를 옆에 숫자로 보여줌(제이엘엠 등 다른 그룹은 제외).
+      groupTitle.textContent = group.groupName + (group.groupName === '가락시장' ? ' (' + group.vendors.length + '개 업체)' : '');
+      listEl.appendChild(groupTitle);
+
+      group.vendors.forEach(function(v, i){
+        var done = vendorDoneCount(v);
+        var allDone = done === v.items.length;
+        var row = document.createElement('div');
+        row.className = 'excel-vendor' + (allDone ? ' done' : '');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.gap = '8px';
+        var phone = findPhoneForVendor(v.name);
+        row.innerHTML =
+          '<div class="name" style="flex:1; margin:0;">' + escapeHtml(v.name) +
+            '<div class="status" style="font-weight:400; font-size:12px; color:var(--sub);">품목 ' + v.items.length + '개 · 픽킹 ' + done + '/' + v.items.length + '</div></div>' +
+          (phone ? callBtnHtml(phone) + smsBtnHtml(phone, v) : '') +
+          '<button class="btn sm accent" data-exview="' + escapeHtml(group.groupName) + '|' + escapeHtml(v.name) + '">품목보기</button>';
+        listEl.appendChild(row);
+      });
+    });
+
+    listEl.querySelectorAll('[data-exview]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var parts = this.dataset.exview.split('|');
+        openExcelDetail(parts[0], parts.slice(1).join('|'));
+      });
+    });
+  }
+
+  // ---------- 카톡 추가주문 넣기 ----------
+  // 주말 등에 엑셀 마감 이후 카톡으로 "다농에 찹쌀가루 1킬로 추가요" 식으로 막 들어오는 추가 주문을,
+  // 그 문장을 그대로 복사해 붙여넣으면 업체/품목/수량으로 대충 나눠서 보여주고, 틀린 부분만 손으로
+  // 고친 다음 한번에 "가락시장" 목록에 추가할 수 있게 해줌. 문장이 제각각이라 자동 분석이 완벽하진
+  // 않을 수 있어서, 넣기 전에 항상 사람이 확인/수정하는 단계를 거치게 함.
+  // "추가/주문/발주/부탁" 뒤에 "입니다", "했습니다", "요", "해주세요" 등 끝맺음이 다양하게 붙어서
+  // 오기 때문에, 동사 하나하나에 올 수 있는 끝맺음을 전부 조합해서 걸러낸다("추가입니다"처럼
+  // 특정 조합을 깜빡 빠뜨려서 못 떼어내는 일이 없도록).
+  var KAKAO_FILLER_RE = /\s*((?:추가|주문|발주|부탁)(?:입니다|했습니다|해주세요|드립니다|드려요|해요|이요|요)?|해주세요|좀요|좀)\s*$/;
+  function kakaoStripFiller(line){
+    var work = line, stripped;
+    // "추가 발주했습니다"처럼 군더더기 말이 여러 개 붙어있을 수 있어서, 끝에서부터 반복해서 벗겨냄.
+    do { stripped = work; work = work.replace(KAKAO_FILLER_RE, '').trim(); } while (work !== stripped && work);
+    return work;
+  }
+  // 글자 뒤쪽의 "마지막 띄어쓰기 덩어리"를 수량으로 본다. 단위를 몰라도("4ro" 같은 줄임말·오타여도)
+  // 일단 수량칸에 넣어두고, 틀리면 검토 화면에서 사람이 고치게 함.
+  function kakaoSplitItemQty(text){
+    var m = /^([\s\S]*\S)\s+(\S+)$/.exec(text);
+    if (m) return { item: m[1].trim(), qty: m[2].trim() };
+    return { item: text.trim(), qty: '' };
+  }
+  // 카톡은 보통 "업체명" 한 줄, 그 아래에 "품목   수량" 한 줄(또는 여러 줄)로 오는 경우가 많다
+  // (예: "제이엘엠" 다음 줄에 "치즈(카우/위엔)125g   4ro"). 그래서 줄 하나하나를 따로 보지 않고,
+  // 숫자가 없는 짧은 줄이 나오면 "이제부터 이 업체 거다"라고 기억해뒀다가, 그 아래 숫자 있는
+  // 줄들을 전부 그 업체 품목으로 붙여준다. "다농에 찹쌀가루 1킬로"처럼 업체랑 품목이 한 줄에
+  // 같이 오는 경우도 그대로 지원함.
+  function parseKakaoBlock(text){
+    var rawLines = text.split('\n').map(function(l){ return l.trim(); }).filter(Boolean);
+    var rows = [];
+    var currentVendor = null;
+    rawLines.forEach(function(rawLine){
+      var work = kakaoStripFiller(rawLine);
+      if (!work) return;
+      // 1) "업체에 품목 수량" 한 줄 형식
+      var eduIdx = work.indexOf('에');
+      if (eduIdx > 0 && eduIdx <= 10){
+        var vendorPart = work.slice(0, eduIdx).trim();
+        var restPart = work.slice(eduIdx + 1).trim();
+        if (vendorPart && restPart){
+          var sq1 = kakaoSplitItemQty(restPart);
+          currentVendor = vendorPart;
+          rows.push({ raw: rawLine, vendorRaw: vendorPart, vendorMatched: matchVendorName(vendorPart, true), item: sq1.item, qty: sq1.qty });
+          return;
+        }
+      }
+      // 2) 숫자가 전혀 없고 짧은 줄 — 업체명만 적힌 줄로 보고 기억만 해둠(바로 결과에 넣지 않음).
+      if (!/\d/.test(work) && work.length <= 12){
+        currentVendor = work;
+        return;
+      }
+      // 3) 그 외(숫자가 있는 줄) — 품목+수량 줄. 기억해둔 업체가 있으면 거기 붙이고,
+      //    없으면 혹시 첫 단어가 업체목록에 있는 이름인지 확인해봄(업체+품목이 한 줄에 바로 온 경우).
+      var vendorForRow = currentVendor;
+      var itemText = work;
+      if (!vendorForRow){
+        var sp = work.indexOf(' ');
+        if (sp !== -1){
+          var firstWord = work.slice(0, sp).trim();
+          if (matchVendorName(firstWord, true)){
+            vendorForRow = firstWord;
+            itemText = work.slice(sp + 1).trim();
+          }
+        }
+      }
+      var sq2 = kakaoSplitItemQty(itemText);
+      rows.push({ raw: rawLine, vendorRaw: vendorForRow || '', vendorMatched: vendorForRow ? matchVendorName(vendorForRow, true) : null, item: sq2.item, qty: sq2.qty });
+    });
+    return rows;
+  }
+
+  var kakaoParsedRows = [];
+  // 업체명 칸에 한 글자라도 치면, 그 글자가 들어간 "등록된 업체명"을 최우선으로 보여준다
+  // (앞글자가 일치하는 게 먼저, 그다음 중간에 포함되는 것). 목록에 없는 이름이면 그냥 입력한 대로
+  // 새 업체로 추가되니 걱정 없이 타이핑하면 됨.
+  function renderVendorSuggestions(i, typed){
+    var box = document.querySelector('[data-krow-suggest="' + i + '"]');
+    if (!box) return;
+    var q = (typed || '').trim();
+    if (!q){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+    var names = getAllKnownVendorNames();
+    var starts = [], contains = [];
+    names.forEach(function(n){
+      if (n === q) return;
+      var idx = n.indexOf(q);
+      if (idx === 0) starts.push(n);
+      else if (idx > 0) contains.push(n);
+    });
+    var matches = starts.concat(contains).slice(0, 8);
+    if (!matches.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.innerHTML = matches.map(function(n){
+      return '<div class="kakao-suggest-item" data-suggest-pick="' + i + '" data-suggest-name="' + escapeHtml(n) + '">' + escapeHtml(n) + '</div>';
+    }).join('');
+    box.classList.remove('hidden');
+    box.querySelectorAll('[data-suggest-pick]').forEach(function(item){
+      item.addEventListener('mousedown', function(e){ e.preventDefault(); }); // blur보다 먼저 눌리게
+      item.addEventListener('click', function(){
+        var row = kakaoParsedRows[+this.dataset.suggestPick];
+        var name = this.dataset.suggestName;
+        row.vendorRaw = name;
+        row.vendorMatched = matchVendorName(name, true);
+        renderKakaoReview();
+      });
+    });
+  }
+  function hideVendorSuggestions(i){
+    var box = document.querySelector('[data-krow-suggest="' + i + '"]');
+    if (box){ box.classList.add('hidden'); box.innerHTML = ''; }
+  }
+  function renderKakaoReview(){
+    var reviewEl = document.getElementById('kakaoAddReview');
+    var commitBtn = document.getElementById('kakaoAddCommitBtn');
+    if (!kakaoParsedRows.length){
+      reviewEl.innerHTML = '';
+      commitBtn.style.display = 'none';
+      return;
+    }
+    reviewEl.innerHTML = kakaoParsedRows.map(function(row, i){
+      return '<div class="card" style="padding:10px; margin-bottom:8px;">' +
+        (row.raw !== '(직접 입력)' ? '<div class="hint" style="margin-bottom:6px;">원문: ' + escapeHtml(row.raw) + '</div>' : '') +
+        '<div class="hint">업체명' + (row.vendorMatched ? ' (✓업체목록에 있음)' : (row.vendorRaw ? ' (⚠목록에 없음 — 새 업체로 추가됨)' : '')) + '</div>' +
+        '<div style="position:relative;">' +
+        '<input type="text" autocomplete="off" data-krow-vendor="' + i + '" value="' + escapeHtml(row.vendorMatched || row.vendorRaw) + '" style="width:100%; margin-bottom:6px;">' +
+        '<div data-krow-suggest="' + i + '" class="kakao-suggest hidden"></div>' +
+        '</div>' +
+        '<div class="hint">품목</div>' +
+        '<input type="text" data-krow-item="' + i + '" value="' + escapeHtml(row.item) + '" style="width:100%; margin-bottom:6px;">' +
+        '<div class="hint">수량</div>' +
+        '<input type="text" data-krow-qty="' + i + '" value="' + escapeHtml(row.qty) + '" style="width:100%; margin-bottom:6px;">' +
+        '<button type="button" class="btn sm danger" data-krow-del="' + i + '">이 줄 빼기</button>' +
+        '</div>';
+    }).join('');
+    reviewEl.querySelectorAll('[data-krow-vendor]').forEach(function(inp){
+      inp.addEventListener('input', function(){
+        var i = +this.dataset.krowVendor;
+        kakaoParsedRows[i].vendorRaw = this.value;
+        kakaoParsedRows[i].vendorMatched = matchVendorName(this.value, true);
+        renderVendorSuggestions(i, this.value);
+      });
+      inp.addEventListener('focus', function(){ renderVendorSuggestions(+this.dataset.krowVendor, this.value); });
+      inp.addEventListener('blur', function(){
+        var i = +this.dataset.krowVendor;
+        // 목록 클릭이 blur보다 늦게 처리되지 않도록 살짝 기다렸다가 닫음.
+        setTimeout(function(){ hideVendorSuggestions(i); }, 150);
+      });
+    });
+    reviewEl.querySelectorAll('[data-krow-item]').forEach(function(inp){
+      inp.addEventListener('input', function(){ kakaoParsedRows[+this.dataset.krowItem].item = this.value; });
+    });
+    reviewEl.querySelectorAll('[data-krow-qty]').forEach(function(inp){
+      inp.addEventListener('input', function(){ kakaoParsedRows[+this.dataset.krowQty].qty = this.value; });
+    });
+    reviewEl.querySelectorAll('[data-krow-del]').forEach(function(b){
+      b.addEventListener('click', function(){ kakaoParsedRows.splice(+this.dataset.krowDel, 1); renderKakaoReview(); });
+    });
+    commitBtn.style.display = '';
+  }
+
+  document.getElementById('kakaoAddOpenBtn').addEventListener('click', function(){
+    document.getElementById('kakaoAddText').value = '';
+    kakaoParsedRows = [];
+    renderKakaoReview();
+    garakOpenModal('kakaoAddModal');
+  });
+  document.getElementById('kakaoAddCloseBtn').addEventListener('click', function(){ garakCloseModal('kakaoAddModal'); });
+  garakRegisterModalCloser('kakaoAddModal', function(){ document.getElementById('kakaoAddModal').classList.add('hidden'); });
+
+  // 업체목록 탭에서 체크해둔 "일괄 발주 메세지 대상" 업체 중, 오늘(금일사입업체) 품목이 실제로
+  // 있고 전화번호도 등록된 곳만 추려서 한 화면에 쭉 보여줌. 문자 앱으로 한 번에 여러 통을
+  // 동시에 보내는 건 안드로이드/아이폰 둘 다 막아놔서(문자 보내기는 늘 한 번에 한 통씩, 사람이
+  // 직접 "보내기"를 눌러야 실제로 나감) 완전 자동 일괄발송은 안 되지만, 업체별 "문자" 버튼을
+  // 세로로 쭉 모아놔서 위에서부터 차례로 탭하면서 빠르게 훑고 내려갈 수 있게 해줌. 누른 버튼은
+  // 바로 체크 표시로 바뀌어서 어디까지 보냈는지 헷갈리지 않게 함(새로고침하면 초기화되는
+  // 일시적인 표시일 뿐, 실제 발송 여부를 추적하는 건 아님).
+  // 문자 "보내기"는 내용이 같든 다르든 안드로이드/아이폰 둘 다 사람이 직접 눌러야만 실제
+  // 전송되게 막아놔서(스팸 방지용 보안장치), 웹페이지가 그 탭 자체를 대신 할 수는 없음.
+  // 대신 "문자 앱으로 넘어갔다가 다시 이 화면으로 돌아오면" 자동으로 다음 업체 문자를
+  // 바로 열어주는 식으로 만들어서, 매번 목록에서 다음 업체 문자 버튼을 눈으로 찾아
+  // 누르는 수고를 덜어줌. 그러면 사람이 할 일은 [보내기 누르기 → 뒤로가기] 반복만 남음
+  // (문자 앱이 화면에서 사라졌다가(hidden) 다시 보이면(visible) "방금 보내고 돌아왔다"로
+  // 보고 다음 걸 엶).
+  var bulkSmsQueue = [];
+  var bulkSmsIdx = -1;
+  var bulkSmsAutoActive = false;
+  var bulkSmsLastOpenAt = 0;
+  function bulkSmsRowEl(i){
+    return document.querySelector('#bulkSmsBody [data-bulkrow="' + i + '"]');
+  }
+  function bulkSmsOpenAt(i){
+    if (i >= bulkSmsQueue.length){
+      bulkSmsAutoActive = false;
+      var statusEl = document.getElementById('bulkSmsStatus');
+      if (statusEl) statusEl.textContent = '✅ 전부 다 돌았어요. 끝!';
+      alert('✅ 일괄 발주 메세지 끝! 총 ' + bulkSmsQueue.length + '곳 다 돌았어요.');
+      return;
+    }
+    bulkSmsIdx = i;
+    bulkSmsLastOpenAt = Date.now();
+    var t = bulkSmsQueue[i];
+    var statusEl = document.getElementById('bulkSmsStatus');
+    if (statusEl) statusEl.textContent = (i + 1) + ' / ' + bulkSmsQueue.length + ' — ' + t.name + ' 문자 앱 여는 중…';
+    var row = bulkSmsRowEl(i);
+    if (row) row.classList.add('sending');
+    var a = document.createElement('a');
+    a.href = 'sms:' + encodeURIComponent(t.phone) + '?body=' + encodeURIComponent(buildVendorItemsText(t.vendor));
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+  document.addEventListener('visibilitychange', function(){
+    // 문자 앱으로 넘어갈 때 hidden, 돌아오면 visible이 됨. 방금 연 지 1초도 안 지났는데
+    // visible이 되는 건(예: 화면 깜빡임, sms: 링크가 아예 안 먹혀서 바로 되돌아온 경우 등)
+    // "진짜로 보내고 돌아온 것"이 아닐 수 있어서 그런 경우는 자동 진행을 건너뜀.
+    if (!bulkSmsAutoActive) return;
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - bulkSmsLastOpenAt < 1000) return;
+    var row = bulkSmsRowEl(bulkSmsIdx);
+    if (row){ row.classList.remove('sending'); row.classList.add('done'); }
+    setTimeout(function(){ if (bulkSmsAutoActive) bulkSmsOpenAt(bulkSmsIdx + 1); }, 500);
+  });
+  function stopBulkSmsAuto(){
+    bulkSmsAutoActive = false;
+    var statusEl = document.getElementById('bulkSmsStatus');
+    if (statusEl) statusEl.textContent = '중단했어요.';
+  }
+  function renderBulkSmsModal(){
+    var bodyEl = document.getElementById('bulkSmsBody');
+    bulkSmsAutoActive = false;
+    bulkSmsIdx = -1;
+    var allVendorsToday = {};
+    (excelGroups || []).forEach(function(g){
+      g.vendors.forEach(function(v){ allVendorsToday[v.name] = v; });
+    });
+    var targets = Object.keys(bulkSmsVendors).filter(function(n){ return bulkSmsVendors[n]; })
+      .map(function(n){ return allVendorsToday[n]; })
+      .filter(Boolean)
+      .filter(function(v){ return v.items.length > 0 && findPhoneForVendor(v.name); });
+    bulkSmsQueue = targets.map(function(v){ return { name: v.name, phone: findPhoneForVendor(v.name), vendor: v }; });
+    if (!targets.length){
+      bodyEl.innerHTML = '<div class="empty">업체목록 탭에서 "일괄 발주 메세지 대상"으로 체크해둔 업체 중, 오늘 품목이 있고 번호도 등록된 곳이 없어요.</div>';
+      return;
+    }
+    var listHtml = targets.map(function(v, i){
+      var phone = findPhoneForVendor(v.name);
+      return '<div class="vendor-item" data-bulkrow="' + i + '" style="display:flex; align-items:center; gap:8px;">' +
+        '<div class="name" style="flex:1; margin:0;">' + escapeHtml(v.name) +
+          '<div class="status">품목 ' + v.items.length + '개 · ' + escapeHtml(phone) + '</div></div>' +
+        smsBtnHtml(phone, v) +
+        '</div>';
+    }).join('');
+    bodyEl.innerHTML =
+      '<div style="display:flex; gap:8px; margin-bottom:10px;">' +
+        '<button type="button" class="btn sm accent" id="bulkSmsAutoStartBtn">▶ 자동으로 순서대로 보내기</button>' +
+        '<button type="button" class="btn sm" id="bulkSmsAutoStopBtn">⏸ 중단</button>' +
+      '</div>' +
+      '<div class="status" id="bulkSmsStatus">총 ' + targets.length + '곳. "자동으로 순서대로 보내기" 누르면 첫 업체 문자 앱이 열려요 — 보내기 누르고 돌아오면 바로 다음 업체가 열려요.</div>' +
+      '<div style="height:8px;"></div>' +
+      listHtml;
+    bodyEl.querySelectorAll('.call-btn').forEach(function(a){
+      a.addEventListener('click', function(){
+        this.textContent = '보냄✓';
+        this.style.opacity = '0.5';
+      });
+    });
+    document.getElementById('bulkSmsAutoStartBtn').addEventListener('click', function(){
+      bulkSmsAutoActive = true;
+      bulkSmsOpenAt(0);
+    });
+    document.getElementById('bulkSmsAutoStopBtn').addEventListener('click', stopBulkSmsAuto);
+  }
+  document.getElementById('bulkSmsOpenBtn').addEventListener('click', function(){
+    renderBulkSmsModal();
+    garakOpenModal('bulkSmsModal');
+  });
+  document.getElementById('bulkSmsCloseBtn').addEventListener('click', function(){ stopBulkSmsAuto(); garakCloseModal('bulkSmsModal'); });
+  garakRegisterModalCloser('bulkSmsModal', function(){ stopBulkSmsAuto(); document.getElementById('bulkSmsModal').classList.add('hidden'); });
+  // 카톡 문장 분석 없이, 업체/품목/수량을 바로 손으로 타이핑해서 넣고 싶을 때 쓰는 빈 칸 추가.
+  document.getElementById('kakaoAddManualBtn').addEventListener('click', function(){
+    kakaoParsedRows.push({ raw: '(직접 입력)', vendorRaw: '', vendorMatched: null, item: '', qty: '' });
+    renderKakaoReview();
+    var inputs = document.querySelectorAll('[data-krow-vendor]');
+    var last = inputs[inputs.length - 1];
+    if (last) last.focus();
+  });
+  document.getElementById('kakaoAddParseBtn').addEventListener('click', function(){
+    var text = document.getElementById('kakaoAddText').value || '';
+    kakaoParsedRows = parseKakaoBlock(text);
+    if (!kakaoParsedRows.length) alert('분석할 내용이 없어요. 줄바꿈으로 여러 개 넣을 수 있어요.');
+    renderKakaoReview();
+  });
+  // 업체명이 "제이엘엠"/"이모유통"처럼 그 자체로 하나의 큰 그룹(시트 전체가 업체 하나)인 경우엔
+  // 그 그룹에 넣고, 그게 아니면(가락시장 레인 안의 개별 거래처들) "가락시장" 그룹에 넣는다.
+  function resolveKakaoTargetGroup(vendorName){
+    var exact = excelGroups.filter(function(g){ return g.groupName === vendorName; })[0];
+    if (exact) return exact;
+    var def = excelGroups.filter(function(g){ return g.groupName === '가락시장'; })[0];
+    if (!def){ def = { groupName: '가락시장', vendors: [] }; excelGroups.push(def); }
+    return def;
+  }
+  document.getElementById('kakaoAddCommitBtn').addEventListener('click', function(){
+    if (!kakaoParsedRows.length) return;
+    if (!excelGroups) excelGroups = [];
+    var touchedGroups = [];
+    var addedCount = 0;
+    kakaoParsedRows.forEach(function(row){
+      var vendorName = (row.vendorMatched || row.vendorRaw || '').trim();
+      if (!vendorName || !row.item) return;
+      var group = resolveKakaoTargetGroup(vendorName);
+      if (touchedGroups.indexOf(group) === -1) touchedGroups.push(group);
+      var v = group.vendors.filter(function(x){ return x.name === vendorName; })[0];
+      if (!v){ v = { name: vendorName, items: [] }; group.vendors.push(v); }
+      v.items.push({ text: row.item, qty: row.qty || '수량확인', fromKakao: true });
+      addedCount++;
+    });
+    touchedGroups.forEach(function(group){
+      if (group.groupName === '가락시장') group.vendors = sortVendorsByVendorList(group.vendors);
+    });
+    saveExcelData(excelGroups);
+    kakaoParsedRows = [];
+    renderKakaoReview();
+    renderExcelList();
+    renderVendorDatalist();
+    garakCloseModal('kakaoAddModal');
+    alert(addedCount + '개 추가했어요.');
+  });
+
+  function openExcelDetail(groupName, vendorName){
+    excelDetailOpenName = groupName + '|' + vendorName;
+    renderExcelDetail();
+    garakOpenModal('excelDetail');
+  }
+  garakRegisterModalCloser('excelDetail', function(){
+    excelDetailOpenName = null;
+    garakDefaultClose('excelDetail');
+    renderExcelList(); // 뒤로 나오면 픽킹 완료 개수 등 바뀐 내용 반영
+  });
+  function closeExcelDetail(){ garakCloseModal('excelDetail'); }
+  function renderExcelDetail(){
+    if (!excelDetailOpenName) return;
+    var sep = excelDetailOpenName.indexOf('|');
+    var groupName = excelDetailOpenName.slice(0, sep), vendorName = excelDetailOpenName.slice(sep + 1);
+    var group = (excelGroups || []).filter(function(g){ return g.groupName === groupName; })[0];
+    var v = group && group.vendors.filter(function(x){ return x.name === vendorName; })[0];
+    var bodyEl = document.getElementById('excelDetailBody');
+    if (!v){ bodyEl.innerHTML = '<div class="empty">품목을 찾을 수 없어요.</div>'; return; }
+    document.getElementById('excelDetailName').textContent = v.name;
+    var done = vendorDoneCount(v);
+    var detailPhone = findPhoneForVendor(v.name);
+    document.getElementById('excelDetailSummary').innerHTML = '품목 ' + v.items.length + '개 · 픽킹 ' + done + ' / ' + v.items.length +
+      (detailPhone ? ' · ' + escapeHtml(detailPhone) + ' ' + callBtnHtml(detailPhone) + smsBtnHtml(detailPhone, v) : '');
+
+    // "+"로 쪼개지는 글자가 있으면(품목칸이든 수량칸이든) 그 토큰 하나하나를 손가락으로 탭해서
+    // 동그라미 칠 수 있게 함. 체크(픽킹)랑은 완전히 별개의 표시라서, 엑셀에서 품목칸/수량칸이
+    // 뒤바뀐 업체(예: 충무/금길수산)처럼 자동으로 "수량 묶음"을 못 알아보는 경우에도 사람이 직접
+    // 숫자마다 표시해둘 수 있음. 같은 자리를 다시 탭하면 지워짐(토글이라 별도 지우개 버튼 없이도
+    // 탭한 자리가 곧 지우개).
+    function renderMarkableText(baseKey, field, text){
+      var raw = String(text || '');
+      var tokens = raw.split('+');
+      if (tokens.length < 2) return escapeHtml(raw);
+      return tokens.map(function(tok, ti){
+        var markKey = baseKey + '::mark::' + field + '::' + ti;
+        var marked = !!excelMarks[markKey];
+        return '<span class="mark-tap' + (marked ? ' marked' : '') + '" data-markkey="' + escapeHtml(markKey) + '">' + escapeHtml(tok) + '</span>';
+      }).join('<span class="mark-plus">+</span>');
+    }
+
+    bodyEl.innerHTML = v.items.map(function(it, i){
+      var key = pickKey(v.name, i, it.text);
+      var parts = qtyParts(it.qty);
+
+      if (parts){
+        // "2kg+5kg+5kg..."처럼 묶음 여러 개면, 한 줄짜리 체크박스 대신 묶음마다 따로 체크할 수
+        // 있게 쪼개서 보여준다(묶음별로 다른 시간에 들어오는 경우가 많아서 한 번에 다 체크해버리면
+        // 실제로 받은 것/안 받은 것 구분이 안 됨).
+        var allDone = isItemFullyPicked(key, parts);
+        var subRows = parts.map(function(part, pi){
+          var subKey = subPickKey(key, pi);
+          var subPicked = !!excelPicks[subKey];
+          return '<label class="excel-subitem' + (subPicked ? ' picked' : '') + '">' +
+            '<input type="checkbox" data-pickkey="' + escapeHtml(subKey) + '" ' + (subPicked ? 'checked' : '') + '>' +
+            '<span class="qty">' + escapeHtml(part) + '</span>' +
+            '</label>';
+        }).join('');
+        return '<div class="excel-item-multi' + (allDone ? ' picked' : '') + (it.fromKakao ? ' kakao-added' : '') + '">' +
+          '<div class="excel-item-multi-head">' +
+          '<span class="itext">' + (it.fromKakao ? '💬 ' : '') + escapeHtml(it.text) + '</span>' +
+          '</div>' +
+          subRows +
+          '</div>';
+      }
+
+      var qtyNum = parseInt(it.qty, 10);
+      var isMulti = !isNaN(qtyNum) && qtyNum >= 2;
+      var picked = !!excelPicks[key];
+      // 품목 글자나 수량 글자 어느 쪽이든 "+"로 쪼개지는 토큰이 있는 줄만(충무/금길수산처럼 칸이
+      // 뒤바뀐 경우 포함) 체크박스를 따로 떼어내고 글자를 토큰별로 탭해서 동그라미 칠 수 있게
+      // 한다. 그런 게 전혀 없는 보통 줄은 예전처럼 줄 전체를 탭해도 체크되는 label 구조 그대로
+      // 둬서, 평소 쓰던 "아무 데나 탭해서 체크"가 그대로 유지되게 함(위험 최소화).
+      var needsMarking = it.text.indexOf('+') !== -1 || String(it.qty || '').indexOf('+') !== -1;
+      if (needsMarking){
+        var itextHtml = renderMarkableText(key, 'text', it.text);
+        var qtyHtml = renderMarkableText(key, 'qty', it.qty);
+        return '<div class="excel-item' + (isMulti ? ' qty-warn' : '') + (picked ? ' picked' : '') + (it.fromKakao ? ' kakao-added' : '') + '">' +
+          '<label class="chk-wrap"><input type="checkbox" data-pickkey="' + escapeHtml(key) + '" ' + (picked ? 'checked' : '') + '></label>' +
+          '<span class="itext">' + (it.fromKakao ? '💬 ' : '') + itextHtml + '</span>' +
+          '<span class="qty">' + (isMulti ? '⚠️ ' : '') + qtyHtml + '</span>' +
+          '</div>';
+      }
+      return '<label class="excel-item' + (isMulti ? ' qty-warn' : '') + (picked ? ' picked' : '') + (it.fromKakao ? ' kakao-added' : '') + '">' +
+        '<input type="checkbox" data-pickkey="' + escapeHtml(key) + '" ' + (picked ? 'checked' : '') + '>' +
+        '<span class="itext">' + (it.fromKakao ? '💬 ' : '') + escapeHtml(it.text) + '</span>' +
+        '<span class="qty">' + (isMulti ? '⚠️ ' : '') + escapeHtml(it.qty) + '</span>' +
+        '</label>';
+    }).join('');
+
+    function syncSelectAllCb(){
+      var boxes = bodyEl.querySelectorAll('[data-pickkey]');
+      var allChecked = boxes.length > 0 && Array.prototype.every.call(boxes, function(b){ return b.checked; });
+      var selectAllCb = document.getElementById('excelSelectAllCb');
+      if (selectAllCb) selectAllCb.checked = allChecked;
+    }
+
+    bodyEl.querySelectorAll('[data-pickkey]').forEach(function(cb){
+      cb.addEventListener('change', function(){
+        // 이 줄 하나만 독립적으로 체크/해제. 이름이 같은 다른 줄에는 영향 없음.
+        if (this.checked) excelPicks[this.dataset.pickkey] = true; else delete excelPicks[this.dataset.pickkey];
+        saveExcelPicks(excelPicks);
+        renderExcelDetail();
+      });
+    });
+    // 토큰(숫자 등)을 탭하면 동그라미가 켜지고, 다시 탭하면 꺼짐(탭한 자리가 곧 지우개).
+    // 체크박스랑 완전히 분리된 자리에 있어서 체크 상태에는 전혀 영향 없음.
+    bodyEl.querySelectorAll('[data-markkey]').forEach(function(el){
+      el.addEventListener('click', function(e){
+        e.preventDefault();
+        e.stopPropagation();
+        var mkey = this.dataset.markkey;
+        if (excelMarks[mkey]) delete excelMarks[mkey]; else excelMarks[mkey] = true;
+        saveExcelMarks(excelMarks);
+        renderExcelDetail();
+      });
+    });
+    syncSelectAllCb();
+  }
+  document.getElementById('excelDetailCloseBtn').addEventListener('click', closeExcelDetail);
+
+  // 전체 선택/해제 체크박스: 지금 열려있는 거래처의 모든 품목을 한 번에 체크/해제.
+  document.getElementById('excelSelectAllCb').addEventListener('change', function(){
+    if (!excelDetailOpenName) return;
+    var checked = this.checked;
+    var sep2 = excelDetailOpenName.indexOf('|');
+    var groupName2 = excelDetailOpenName.slice(0, sep2), vendorName2 = excelDetailOpenName.slice(sep2 + 1);
+    var group2 = (excelGroups || []).filter(function(g){ return g.groupName === groupName2; })[0];
+    var v2 = group2 && group2.vendors.filter(function(x){ return x.name === vendorName2; })[0];
+    if (!v2) return;
+    v2.items.forEach(function(it, i){
+      var key = pickKey(v2.name, i, it.text);
+      var parts = qtyParts(it.qty);
+      if (parts){
+        // 묶음으로 쪼개진 품목은 전체선택/해제할 때도 묶음 하나하나를 다 체크/해제함.
+        parts.forEach(function(_, pi){
+          var subKey = subPickKey(key, pi);
+          if (checked) excelPicks[subKey] = true; else delete excelPicks[subKey];
+        });
+      } else {
+        if (checked) excelPicks[key] = true; else delete excelPicks[key];
+      }
+    });
+    saveExcelPicks(excelPicks);
+    renderExcelDetail();
+  });
+
+  // 품목보기 화면 확대/축소: 손가락 두 개로 오므리고 펴서 글씨 크기를 키우거나 줄임(이미지 확대와 같은 방식).
+  // 한 손가락으로는 그대로 스크롤(위/아래 넘기기)이 되도록 손댐.
+  (function setupExcelDetailPinchZoom(){
+    var bodyEl = document.getElementById('excelDetailBody');
+    var zoom = 1;
+    var pinchStartDist = null, pinchStartZoom = 1;
+    function applyZoom(){ bodyEl.style.fontSize = (16 * zoom) + 'px'; }
+    bodyEl.addEventListener('touchstart', function(evt){
+      if (evt.touches.length === 2){
+        pinchStartDist = touchDistance(evt.touches);
+        pinchStartZoom = zoom;
+      }
+    }, { passive: true });
+    bodyEl.addEventListener('touchmove', function(evt){
+      if (evt.touches.length === 2 && pinchStartDist){
+        evt.preventDefault();
+        var d = touchDistance(evt.touches);
+        zoom = Math.max(0.75, Math.min(2.5, pinchStartZoom * (d / pinchStartDist)));
+        applyZoom();
+      }
+    }, { passive: false });
+    bodyEl.addEventListener('touchend', function(evt){
+      if (evt.touches.length < 2) pinchStartDist = null;
+    }, { passive: true });
+    // 새 거래처를 열 때마다 확대 배율은 기본값(1배)으로 되돌린다.
+    var origOpen = openExcelDetail;
+    openExcelDetail = function(groupName, vendorName){
+      zoom = 1; applyZoom();
+      origOpen(groupName, vendorName);
+    };
+  })();
+
+  // 원본보기용 원본 파일 바이트를 localStorage에 같이 저장해둠. File 객체 자체는 새로고침/
+  // 앱 재시작하면 사라지기 때문에(브라우저가 File을 다시 안 넘겨줌), 바이트를 base64로
+  // 바꿔서 저장해두고 재시작 후에도 "원본보기" 버튼이 그대로 눌리게 함 — 새 파일을 다시
+  // 올리기 전까지는 계속 볼 수 있어야 한다는 요청 때문.
+  var EXCEL_RAW_KEY = 'garak.excelRawFile.v1';
+  var lastExcelBytes = null, lastExcelFileName = '';
+  function arrayBufferToBase64(buf){
+    var bytes = new Uint8Array(buf), binary = '', CHUNK = 0x8000;
+    for (var i = 0; i < bytes.length; i += CHUNK){
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(binary);
+  }
+  function base64ToArrayBuffer(b64){
+    var binary = atob(b64), bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+  function saveExcelRaw(name, buf){
+    try { localStorage.setItem(EXCEL_RAW_KEY, JSON.stringify({ name: name, data: arrayBufferToBase64(buf) })); }
+    catch(e){ /* 용량 초과 등으로 저장 실패해도 이번 세션 안에서 보는 데는 지장 없음 */ }
+  }
+  function loadExcelRaw(){
+    try {
+      var raw = localStorage.getItem(EXCEL_RAW_KEY);
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      return { name: obj.name, bytes: base64ToArrayBuffer(obj.data) };
+    } catch(e){ return null; }
+  }
+
+  var excelPreviewBtn = document.getElementById('excelPreviewBtn');
+  document.getElementById('excelInput').addEventListener('change', function(){
+    if (this.files && this.files[0]){
+      var file = this.files[0];
+      excelPreviewBtn.style.display = '';
+      var rawReader = new FileReader();
+      rawReader.onload = function(e){
+        lastExcelBytes = e.target.result;
+        lastExcelFileName = file.name;
+        saveExcelRaw(file.name, lastExcelBytes);
+      };
+      rawReader.readAsArrayBuffer(file);
+      handleExcelFile(file);
+    }
+  });
+  renderExcelList();
+
+  // 앱을 껐다 다시 켜도(뒤로가기로 꺼졌다 재실행해도) 새로 파일을 안 올려도 바로 원본보기가
+  // 되도록, 저장해둔 원본이 있으면 시작할 때 미리 불러와둠.
+  (function restoreExcelRawOnStart(){
+    var restored = loadExcelRaw();
+    if (restored){
+      lastExcelBytes = restored.bytes;
+      lastExcelFileName = restored.name;
+      excelPreviewBtn.style.display = '';
+    }
+  })();
+
+  // 원본보기: 자동 불러오기 결과(정리된 화면) 말고, 엑셀 파일을 있는 그대로(시트 모양 그대로)
+  // 보여줘서 자동 인식이 틀렸는지 원본과 직접 비교해볼 수 있게 함.
+  function openExcelPreviewFromLastFile(){
+    if (!lastExcelBytes){ alert('불러온 파일이 없어요.'); return; }
+    try {
+      var wb = XLSX.read(new Uint8Array(lastExcelBytes), { type: 'array' });
+      openExcelPreview(lastExcelFileName, wb);
+    } catch(err){
+      alert('파일을 여는 중 문제가 생겼어요: ' + (err && err.message || err));
+    }
+  }
+  excelPreviewBtn.addEventListener('click', openExcelPreviewFromLastFile);
+
+  function openExcelPreview(fileName, wb){
+    document.getElementById('excelPreviewFileName').textContent = fileName;
+    var tabsEl = document.getElementById('excelPreviewTabs');
+    var bodyEl = document.getElementById('excelPreviewBody');
+    var sheetNames = wb.SheetNames.filter(function(n){ return wb.Sheets[n] && wb.Sheets[n]['!ref']; });
+    // XLSX.utils.sheet_to_html은 <html><head>...<body> 통째 문서를 문자열로 만들어주는데,
+    // 그걸 그대로 innerHTML에 넣으면 브라우저가 이상하게 파싱해서(제목/메타 태그가 표 앞에
+    // 섞여 들어가거나, 병합된 칸/숫자 서식이 깨져서) 뒤죽박죽으로 보이는 문제가 있었음.
+    // 그래서 시트 데이터를 직접 읽어서 표를 만듦 — 병합된 칸(!merges)도 정확히 반영하고,
+    // 숫자/날짜도 엑셀에 보이는 서식 그대로(XLSX.utils.format_cell) 나오게 함.
+    function showSheet(name){
+      var sheet = wb.Sheets[name];
+      var ref = sheet['!ref'];
+      var range = XLSX.utils.decode_range(ref);
+      // 예전 형식(.xls) 파일은 실제 데이터가 몇 칸 없어도 "사용 범위"를 IV열(256번째 칸)까지
+      // 통째로 잡아버리는 경우가 있음 — 그러면 한 줄에 빈 칸이 250개 넘게 이어지면서
+      // 표가 옆으로 한없이 늘어나, 정작 필요한 내용은 화면 밖으로 밀려나서 뒤죽박죽으로
+      // 보이는 문제가 있었음. 그래서 실제로 값이 있는 칸까지만(약간의 여유를 두고) 자름.
+      var actualMaxC = -1, actualMaxR = -1;
+      Object.keys(sheet).forEach(function(addr){
+        if (addr.charAt(0) === '!') return;
+        var cell = sheet[addr];
+        var v = cell && (cell.w != null ? cell.w : cell.v);
+        if (v === undefined || v === null || String(v).trim() === '') return;
+        var pos = XLSX.utils.decode_cell(addr);
+        if (pos.c > actualMaxC) actualMaxC = pos.c;
+        if (pos.r > actualMaxR) actualMaxR = pos.r;
+      });
+      if (actualMaxC >= 0 && actualMaxC < range.e.c) range.e.c = actualMaxC;
+      if (actualMaxR >= 0 && actualMaxR < range.e.r) range.e.r = actualMaxR;
+      var merges = sheet['!merges'] || [];
+      // 이미 병합 범위의 "안쪽"(왼쪽위 셀 제외)에 해당하는 좌표는 건너뛰기 위한 표시.
+      var skip = {};
+      var mergeStart = {}; // 'r_c' -> {rowspan, colspan}
+      merges.forEach(function(m){
+        for (var r = m.s.r; r <= m.e.r; r++){
+          for (var c = m.s.c; c <= m.e.c; c++){
+            if (r === m.s.r && c === m.s.c) continue;
+            skip[r + '_' + c] = true;
+          }
+        }
+        mergeStart[m.s.r + '_' + m.s.c] = { rowspan: m.e.r - m.s.r + 1, colspan: m.e.c - m.s.c + 1 };
+      });
+      // 진짜 엑셀처럼 보이게: 열 이름(A,B,C...)/행 번호를 헤더로 붙이고, 흰 배경에
+      // 검은 글씨·회색 격자선으로 고정함 (앱 전체가 어두운 테마라 그대로 두면 배경이
+      // 까맣게 나와서 표처럼 안 보이고 그냥 줄글이 나열된 것처럼 보이는 문제가 있었음).
+      var rowsHtml = [];
+      var headerCells = ['<th class="xlcorner"></th>'];
+      for (var C0 = range.s.c; C0 <= range.e.c; C0++){
+        headerCells.push('<th>' + XLSX.utils.encode_col(C0) + '</th>');
+      }
+      rowsHtml.push('<tr>' + headerCells.join('') + '</tr>');
+      for (var R = range.s.r; R <= range.e.r; R++){
+        var cells = ['<th class="xlrownum">' + (R + 1) + '</th>'];
+        for (var C = range.s.c; C <= range.e.c; C++){
+          var key = R + '_' + C;
+          if (skip[key]) continue;
+          var addr = XLSX.utils.encode_cell({ r: R, c: C });
+          var cell = sheet[addr];
+          var text = cell ? (cell.w != null ? cell.w : XLSX.utils.format_cell(cell)) : '';
+          var span = mergeStart[key];
+          var spanAttr = span ? ' rowspan="' + span.rowspan + '" colspan="' + span.colspan + '"' : '';
+          var alignAttr = cell && cell.t === 'n' ? ' style="text-align:right;"' : '';
+          cells.push('<td' + spanAttr + alignAttr + '>' + escapeHtml(text) + '</td>');
+        }
+        rowsHtml.push('<tr>' + cells.join('') + '</tr>');
+      }
+      bodyEl.innerHTML = '<table id="excelPreviewTable">' + rowsHtml.join('') + '</table>';
+      var tbl = document.getElementById('excelPreviewTable');
+      if (tbl){
+        tbl.style.borderCollapse = 'collapse';
+        tbl.style.background = '#fff';
+        tbl.style.color = '#111';
+        // 표 자체엔 글씨 크기를 고정하지 않음 — 고정해버리면 아래 두 손가락 확대/축소가
+        // 부모(bodyEl)의 font-size를 바꿔도 표 안에서는 안 먹히는 문제가 있었음.
+        // bodyEl 쪽에서 크기를 정하고 표는 그걸 물려받게 둠.
+        tbl.querySelectorAll('td,th').forEach(function(cell){
+          cell.style.border = '1px solid #c9c9c9';
+          cell.style.padding = '4px 8px';
+          cell.style.whiteSpace = 'nowrap';
+          cell.style.background = '#fff';
+          cell.style.color = '#111';
+        });
+        tbl.querySelectorAll('th').forEach(function(cell){
+          cell.style.background = '#eef1f4';
+          cell.style.color = '#333';
+          cell.style.fontWeight = 'bold';
+          cell.style.position = 'sticky';
+        });
+        // 맨 위 줄(열 이름 A,B,C...)은 스크롤해도 위에 붙어있게, 맨 왼쪽 줄(행 번호)도
+        // 마찬가지로 붙어있게 해서 실제 엑셀처럼 어디 칸인지 헷갈리지 않게 함.
+        tbl.querySelectorAll('tr:first-child th').forEach(function(cell){ cell.style.top = '0'; cell.style.zIndex = '3'; });
+        tbl.querySelectorAll('th.xlrownum').forEach(function(cell){ cell.style.left = '0'; cell.style.zIndex = '2'; });
+        tbl.querySelectorAll('th.xlcorner').forEach(function(cell){ cell.style.top = '0'; cell.style.left = '0'; cell.style.zIndex = '4'; });
+      }
+      bodyEl.style.background = '#fff';
+      tabsEl.querySelectorAll('[data-sheet]').forEach(function(b){
+        b.classList.toggle('accent', b.dataset.sheet === name);
+      });
+    }
+    tabsEl.innerHTML = sheetNames.map(function(name){
+      return '<button type="button" class="btn sm" data-sheet="' + escapeHtml(name) + '">' + escapeHtml(name) + '</button>';
+    }).join('');
+    tabsEl.querySelectorAll('[data-sheet]').forEach(function(b){
+      b.addEventListener('click', function(){ showSheet(this.dataset.sheet); });
+    });
+    if (sheetNames.length) showSheet(sheetNames[0]);
+    garakOpenModal('excelPreview');
+  }
+  document.getElementById('excelPreviewCloseBtn').addEventListener('click', function(){
+    garakCloseModal('excelPreview');
+  });
+
+  document.getElementById('excelIssuesCloseBtn').addEventListener('click', function(){
+    garakCloseModal('excelIssues');
+  });
+  document.getElementById('excelIssuesOpenOrigBtn').addEventListener('click', function(){
+    garakCloseModal('excelIssues');
+    openExcelPreviewFromLastFile();
+  });
+
+  // 원본보기도 품목보기 화면처럼 두 손가락으로 오므리고 펴서 확대/축소 가능하게 함.
+  (function setupExcelPreviewPinchZoom(){
+    var bodyEl = document.getElementById('excelPreviewBody');
+    var zoom = 1;
+    var pinchStartDist = null, pinchStartZoom = 1;
+    function applyZoom(){ bodyEl.style.fontSize = (15 * zoom) + 'px'; }
+    bodyEl.addEventListener('touchstart', function(evt){
+      if (evt.touches.length === 2){
+        pinchStartDist = touchDistance(evt.touches);
+        pinchStartZoom = zoom;
+      }
+    }, { passive: true });
+    bodyEl.addEventListener('touchmove', function(evt){
+      if (evt.touches.length === 2 && pinchStartDist){
+        evt.preventDefault();
+        var d = touchDistance(evt.touches);
+        zoom = Math.max(0.6, Math.min(3, pinchStartZoom * (d / pinchStartDist)));
+        applyZoom();
+      }
+    }, { passive: false });
+    bodyEl.addEventListener('touchend', function(evt){
+      if (evt.touches.length < 2) pinchStartDist = null;
+    }, { passive: true });
+    // 파일을 새로 열 때마다 확대 배율은 기본값으로 되돌림.
+    var origOpen = openExcelPreview;
+    openExcelPreview = function(fileName, wb){
+      zoom = 1; applyZoom();
+      origOpen(fileName, wb);
+    };
+  })();
+
+  var fileInput = document.getElementById('fileInput');
+  var imgTabs = document.getElementById('imgTabs');
+  var cropCard = document.getElementById('cropCard');
+  var cropStage = document.getElementById('cropStage');
+  var cropImg = document.getElementById('cropImg');
+  var cropBox = document.getElementById('cropBox');
+  var vendorListEl = document.getElementById('vendorList');
+
+  function renderImgTabs(){
+    imgTabs.innerHTML = '';
+    if (!sourceImages.length) return;
+    sourceImages.forEach(function(_, i){
+      var wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.alignItems = 'center';
+      wrap.style.gap = '4px';
+      var b = document.createElement('button');
+      b.className = 'btn sm' + (i === currentSourceIndex ? ' accent' : '');
+      b.textContent = '사진 ' + (i + 1);
+      b.addEventListener('click', function(){ currentSourceIndex = i; renderImgTabs(); });
+      var del = document.createElement('button');
+      del.className = 'btn sm danger';
+      del.textContent = '삭제';
+      del.addEventListener('click', function(){
+        try { URL.revokeObjectURL(sourceImages[i].url); } catch(e){}
+        sourceImages.splice(i, 1);
+        if (currentSourceIndex >= sourceImages.length) currentSourceIndex = Math.max(0, sourceImages.length - 1);
+        saveSourceImagesStorage();
+        renderImgTabs();
+        renderVendorList();
+      });
+      wrap.appendChild(b); wrap.appendChild(del);
+      imgTabs.appendChild(wrap);
+    });
+  }
+
+  // 사진을 한꺼번에 여러 장 동시에 디코딩하면(특히 폰 카메라 원본처럼 용량이 큰 사진일수록)
+  // 메모리 부담이 커져서 그중 하나가 가끔 실패하는 것으로 보인다. 그래서 한 장씩 순서대로
+  // 처리하고, 실패하면 잠깐 쉬었다가 한 번 더 시도해서(순간적인 문제는 재시도로 넘어가게) 사진이
+  // 통째로 빠지는 일이 최대한 없게 한다.
+  // 사진 하나를 불러와서(실패하면 잠깐 쉬었다가 한 번 재시도), 곧바로 작업하기 좋은 크기로 줄인다.
+  // 결과는 항상 { ok, entry } 형태로 콜백에 넘김.
+  function loadOnePhoto(file, attempt, onDone){
+    var url = URL.createObjectURL(file);
+    var im = new Image();
+    im.onload = function(){
+      shrinkImageTo(im, WORK_MAX_W, 0.85, function(smallImg, smallUrl){
+        try { URL.revokeObjectURL(url); } catch(e){} // 원본 대용량 blob은 더 필요 없으니 바로 해제
+        if (!smallImg){
+          // 줄이기 자체가 실패했으면 원본이라도 그대로 씀(그래야 사진이 통째로 안 없어짐).
+          onDone({ ok: true, entry: { img: im, url: url, storedDataUrl: null } });
+          return;
+        }
+        var storedDataUrl = null;
+        try { storedDataUrl = makeStoredDataUrl(smallImg); } catch(e){ /* 압축 백업만 실패, 사진 자체는 정상 */ }
+        onDone({ ok: true, entry: { img: smallImg, url: smallUrl, storedDataUrl: storedDataUrl } });
+      });
+    };
+    im.onerror = function(){
+      try { URL.revokeObjectURL(url); } catch(e){}
+      if (attempt < 2){
+        setTimeout(function(){ loadOnePhoto(file, attempt + 1, onDone); }, 400);
+      } else {
+        onDone({ ok: false });
+      }
+    };
+    im.src = url;
+  }
+
+  fileInput.addEventListener('change', function(){
+    var files = Array.prototype.slice.call(fileInput.files || []);
+    if (!files.length) return;
+    var idx = 0;
+    var loadedEntries = []; // 이번 배치에서 성공한 것들. 하나라도 실패하면 전부 버리고 처음부터 다시 올리게 함.
+    var failed = false;
+    function finishAll(){
+      if (failed){
+        // 부분적으로만 올라가면 나중에 헷갈리니까, 일부라도 실패하면 이번에 불러온 건 전부 버리고
+        // 처음부터 다시 올려달라고 안내한다.
+        loadedEntries.forEach(function(e){ try { URL.revokeObjectURL(e.url); } catch(err){} });
+        alert('사진을 불러오는 중 문제가 있었어요. 지금 선택한 사진들은 반영하지 않았으니, 사진 선택부터 다시 한 번 올려주세요.');
+        return;
+      }
+      // 오늘 첫 사진을 올리는 시점(그 전엔 사진이 하나도 없었을 때)이면, 예전에 표시해둔
+      // "자리 표시" 기록이 남아있더라도 오늘 것으로 착각하지 않게 싹 지우고 새로 시작한다.
+      if (!sourceImages.length){
+        crops = {};
+        saveCrops(crops);
+      }
+      var beforeCount = sourceImages.length;
+      loadedEntries.forEach(function(e){ sourceImages.push(e); });
+      currentSourceIndex = beforeCount;
+      renderImgTabs();
+      renderVendorList();
+      saveSourceImagesStorage();
+    }
+    function next(){
+      if (idx >= files.length){ finishAll(); return; }
+      var f = files[idx];
+      idx++;
+      loadOnePhoto(f, 0, function(result){
+        if (result.ok) loadedEntries.push(result.entry);
+        else failed = true;
+        next();
+      });
+    }
+    next();
+    fileInput.value = '';
+  });
+
+  // 새로고침/백그라운드 등으로 화면이 초기화됐을 때, 오늘 올렸던 사진이 저장돼 있으면 복구함.
+  (function restoreSourceImages(){
+    var stored = loadSourceImagesStorage();
+    if (!stored.length) return;
+    var settled = 0;
+    function onOneSettled(){
+      settled++;
+      if (settled === stored.length){
+        currentSourceIndex = 0;
+        renderImgTabs();
+        renderVendorList();
+      }
+    }
+    stored.forEach(function(dataUrl){
+      var im = new Image();
+      im.onload = function(){
+        sourceImages.push({ img: im, url: dataUrl, storedDataUrl: dataUrl });
+        onOneSettled();
+      };
+      // 저장돼있던 사진 하나가 깨져서 안 열려도(용량 초과로 일부만 저장됐던 경우 등) 나머지는 복구되게.
+      im.onerror = onOneSettled;
+      im.src = dataUrl;
+    });
+  })();
+
+  // ---------- 거래처 목록 ----------
+  function renderVendorList(){
+    vendorListEl.innerHTML = '';
+    var summaryEl = document.getElementById('vendorSummary');
+    if (!vendorOrder.length){
+      vendorListEl.innerHTML = '<div class="empty">거래처를 추가해주세요.</div>';
+      if (summaryEl) summaryEl.textContent = '';
+      return;
+    }
+    if (summaryEl){
+      var doneCount = vendorOrder.filter(function(n){ return !!crops[n]; }).length;
+      summaryEl.textContent = '✓ 표시 완료 ' + doneCount + ' / 안 한 곳 ' + (vendorOrder.length - doneCount);
+    }
+    vendorOrder.forEach(function(name, i){
+      var has = !!crops[name];
+      var phone = cleanPhoneValue(vendorPhones[name]);
+      var row = document.createElement('div');
+      row.className = 'vendor-item' + (has ? ' done' : '');
+      var phoneHtml;
+      if (editingPhoneIndex === i){
+        phoneHtml = '<div class="phone-row">' +
+          '<input type="tel" id="phoneInput' + i + '" value="' + escapeHtml(phone) + '" placeholder="예: 0224070450">' +
+          (contactsPickerSupported() ? '<button class="btn sm" data-frompicker="' + i + '">📇 연락처</button>' : '') +
+          '<button class="btn sm accent" data-savephone="' + i + '">저장</button>' +
+          '<button class="btn sm" data-cancelphone="' + i + '">취소</button>' +
+          '</div>';
+      } else {
+        phoneHtml = '<div class="phone-row">' +
+          (phone
+            ? '<a class="btn sm accent" href="tel:' + escapeHtml(phone) + '">📞 ' + escapeHtml(phone) + '</a><button class="btn sm" data-editphone="' + i + '">번호수정</button>'
+            : '<button class="btn sm" data-editphone="' + i + '">☎ 전화번호 추가</button>') +
+          '</div>';
+      }
+      var aliases = getAliasList(name);
+      var nameHtml, aliasHtml;
+      if (editingNameIndex === i){
+        nameHtml = '<div class="name">' +
+          '<div class="phone-row">' +
+            '<input type="text" id="nameInput' + i + '" value="' + escapeHtml(name) + '" placeholder="정식 업체명">' +
+            '<button class="btn sm accent" data-savename="' + i + '">저장</button>' +
+            '<button class="btn sm" data-cancelname="' + i + '">취소</button>' +
+          '</div></div>';
+      } else {
+        nameHtml = '<div class="name">' + escapeHtml(name) +
+          ' <button class="btn sm" data-editname="' + i + '">이름수정</button>' +
+          '<div class="status">' + (has ? '자리 표시됨' : (sourceImages.length ? '아직 안 함' : '오늘 사진부터 올려주세요')) + '</div></div>';
+      }
+      if (editingAliasIndex === i){
+        aliasHtml = '<div class="phone-row">' +
+          '<input type="text" id="aliasInput' + i + '" value="' + escapeHtml(aliases.join(', ')) + '" placeholder="예: 대양수산, 대흥상회 (쉼표로 여러개)">' +
+          '<button class="btn sm accent" data-savealias="' + i + '">저장</button>' +
+          '<button class="btn sm" data-cancelalias="' + i + '">취소</button>' +
+          '</div>';
+      } else {
+        aliasHtml = '<div class="phone-row">' +
+          (aliases.length
+            ? '<span class="status">별칭: ' + escapeHtml(aliases.join(', ')) + '</span><button class="btn sm" data-editalias="' + i + '">별칭수정</button>'
+            : '<button class="btn sm" data-editalias="' + i + '">🏷 별칭 추가</button>') +
+          '</div>';
+      }
+      var bulkChecked = !!bulkSmsVendors[name];
+      var bulkHtml = '<label class="phone-row" style="align-items:center; gap:4px;">' +
+          '<input type="checkbox" data-bulksms="' + i + '" ' + (bulkChecked ? 'checked' : '') + '>' +
+          '<span class="status">일괄 발주 메세지 대상</span>' +
+        '</label>';
+      row.innerHTML =
+        '<div class="order-arrows">' +
+          '<button data-up="' + i + '" ' + (i === 0 ? 'disabled' : '') + '>▲</button>' +
+          '<button data-down="' + i + '" ' + (i === vendorOrder.length - 1 ? 'disabled' : '') + '>▼</button>' +
+        '</div>' +
+        '<div class="badge-dot">' + (has ? '✓' : '') + '</div>' +
+        nameHtml +
+        (has ? '<button class="btn sm accent" data-view="' + i + '">보기</button>' : '') +
+        '<button class="btn sm" data-mark="' + i + '" ' + (sourceImages.length ? '' : 'disabled') + '>' + (has ? '다시 그리기' : '자리 표시') + '</button>' +
+        '<button class="btn sm danger" data-del="' + i + '">삭제</button>' +
+        phoneHtml +
+        aliasHtml +
+        bulkHtml;
+      vendorListEl.appendChild(row);
+    });
+
+    vendorListEl.querySelectorAll('[data-bulksms]').forEach(function(cb){
+      cb.addEventListener('change', function(){
+        var name = vendorOrder[+this.dataset.bulksms];
+        if (this.checked) bulkSmsVendors[name] = true; else delete bulkSmsVendors[name];
+        saveBulkSmsVendors(bulkSmsVendors);
+      });
+    });
+
+    vendorListEl.querySelectorAll('[data-mark]').forEach(function(b){
+      b.addEventListener('click', function(){ startCrop(vendorOrder[+this.dataset.mark]); });
+    });
+    vendorListEl.querySelectorAll('[data-view]').forEach(function(b){
+      b.addEventListener('click', function(){ openViewerAt(vendorOrder[+this.dataset.view]); });
+    });
+    vendorListEl.querySelectorAll('[data-editphone]').forEach(function(b){
+      b.addEventListener('click', function(){
+        editingPhoneIndex = +this.dataset.editphone;
+        renderVendorList();
+        var inp = document.getElementById('phoneInput' + editingPhoneIndex);
+        if (inp) inp.focus();
+      });
+    });
+    vendorListEl.querySelectorAll('[data-cancelphone]').forEach(function(b){
+      b.addEventListener('click', function(){ editingPhoneIndex = null; renderVendorList(); });
+    });
+    vendorListEl.querySelectorAll('[data-savephone]').forEach(function(b){
+      b.addEventListener('click', savePhoneFromRow);
+    });
+    vendorListEl.querySelectorAll('[data-frompicker]').forEach(function(b){
+      b.addEventListener('click', function(){ pickContactPhone(+this.dataset.frompicker); });
+    });
+    vendorListEl.querySelectorAll('input[id^="phoneInput"]').forEach(function(inp){
+      inp.addEventListener('keydown', function(evt){
+        if (evt.key === 'Enter'){ evt.preventDefault(); savePhoneFromRow.call(vendorListEl.querySelector('[data-savephone="' + editingPhoneIndex + '"]')); }
+      });
+    });
+    vendorListEl.querySelectorAll('[data-editname]').forEach(function(b){
+      b.addEventListener('click', function(){
+        editingNameIndex = +this.dataset.editname;
+        renderVendorList();
+        var inp = document.getElementById('nameInput' + editingNameIndex);
+        if (inp) inp.focus();
+      });
+    });
+    vendorListEl.querySelectorAll('[data-cancelname]').forEach(function(b){
+      b.addEventListener('click', function(){ editingNameIndex = null; renderVendorList(); });
+    });
+    vendorListEl.querySelectorAll('[data-savename]').forEach(function(b){
+      b.addEventListener('click', saveNameFromRow);
+    });
+    vendorListEl.querySelectorAll('input[id^="nameInput"]').forEach(function(inp){
+      inp.addEventListener('keydown', function(evt){
+        if (evt.key === 'Enter'){ evt.preventDefault(); saveNameFromRow.call(vendorListEl.querySelector('[data-savename="' + editingNameIndex + '"]')); }
+      });
+    });
+    vendorListEl.querySelectorAll('[data-editalias]').forEach(function(b){
+      b.addEventListener('click', function(){
+        editingAliasIndex = +this.dataset.editalias;
+        renderVendorList();
+        var inp = document.getElementById('aliasInput' + editingAliasIndex);
+        if (inp) inp.focus();
+      });
+    });
+    vendorListEl.querySelectorAll('[data-cancelalias]').forEach(function(b){
+      b.addEventListener('click', function(){ editingAliasIndex = null; renderVendorList(); });
+    });
+    vendorListEl.querySelectorAll('[data-savealias]').forEach(function(b){
+      b.addEventListener('click', saveAliasFromRow);
+    });
+    vendorListEl.querySelectorAll('input[id^="aliasInput"]').forEach(function(inp){
+      inp.addEventListener('keydown', function(evt){
+        if (evt.key === 'Enter'){ evt.preventDefault(); saveAliasFromRow.call(vendorListEl.querySelector('[data-savealias="' + editingAliasIndex + '"]')); }
+      });
+    });
+    vendorListEl.querySelectorAll('[data-del]').forEach(function(b){
+      b.addEventListener('click', function(){
+        if (this.dataset.armed !== '1'){
+          this.dataset.armed = '1';
+          this.textContent = '한번 더 누르면 삭제';
+          setTimeout(function(){ b.dataset.armed = '0'; b.textContent = '삭제'; }, 3000);
+          return;
+        }
+        var name = vendorOrder[+this.dataset.del];
+        vendorOrder.splice(+this.dataset.del, 1);
+        delete crops[name];
+        saveVendorOrder(vendorOrder); saveCrops(crops); renderVendorList();
+      });
+    });
+    vendorListEl.querySelectorAll('[data-up]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var i = +this.dataset.up;
+        var tmp = vendorOrder[i - 1]; vendorOrder[i - 1] = vendorOrder[i]; vendorOrder[i] = tmp;
+        saveVendorOrder(vendorOrder); renderVendorList();
+      });
+    });
+    vendorListEl.querySelectorAll('[data-down]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var i = +this.dataset.down;
+        var tmp = vendorOrder[i + 1]; vendorOrder[i + 1] = vendorOrder[i]; vendorOrder[i] = tmp;
+        saveVendorOrder(vendorOrder); renderVendorList();
+      });
+    });
+  }
+
+  function savePhoneFromRow(){
+    var i = +this.dataset.savephone;
+    var name = vendorOrder[i];
+    var inp = document.getElementById('phoneInput' + i);
+    var val = cleanPhoneValue(inp && inp.value);
+    if (val) vendorPhones[name] = val; else delete vendorPhones[name];
+    savePhones(vendorPhones);
+    editingPhoneIndex = null;
+    renderVendorList();
+  }
+
+  // 업체명을 수정하면, 그 이름으로 저장해둔 사진 자리 표시/전화번호/별칭도 전부 새 이름으로
+  // 같이 옮겨줘야 안 날아감(그냥 vendorOrder 글자만 바꾸면 crops/vendorPhones/vendorAliases가
+  // 예전 이름에 묶인 채로 못 찾게 됨).
+  function saveNameFromRow(){
+    var i = +this.dataset.savename;
+    var oldName = vendorOrder[i];
+    var inp = document.getElementById('nameInput' + i);
+    var newName = ((inp && inp.value) || '').trim();
+    if (!newName || newName === oldName){
+      editingNameIndex = null;
+      renderVendorList();
+      return;
+    }
+    vendorOrder[i] = newName;
+    if (crops[oldName] !== undefined){ crops[newName] = crops[oldName]; delete crops[oldName]; }
+    if (vendorPhones[oldName] !== undefined){ vendorPhones[newName] = vendorPhones[oldName]; delete vendorPhones[oldName]; }
+    if (vendorAliases[oldName] !== undefined){ vendorAliases[newName] = vendorAliases[oldName]; delete vendorAliases[oldName]; }
+    if (bulkSmsVendors[oldName] !== undefined){ bulkSmsVendors[newName] = bulkSmsVendors[oldName]; delete bulkSmsVendors[oldName]; }
+    saveVendorOrder(vendorOrder); saveCrops(crops); savePhones(vendorPhones); saveAliases(vendorAliases); saveBulkSmsVendors(bulkSmsVendors);
+    editingNameIndex = null;
+    renderVendorList();
+  }
+
+  function saveAliasFromRow(){
+    var i = +this.dataset.savealias;
+    var name = vendorOrder[i];
+    var inp = document.getElementById('aliasInput' + i);
+    var val = ((inp && inp.value) || '').trim();
+    if (val) vendorAliases[name] = val; else delete vendorAliases[name];
+    saveAliases(vendorAliases);
+    editingAliasIndex = null;
+    renderVendorList();
+  }
+
+  // 안드로이드 크롬 등 일부 브라우저는 연락처에서 바로 전화번호를 가져올 수 있음(iOS 사파리는 미지원).
+  function contactsPickerSupported(){
+    return !!(navigator.contacts && navigator.contacts.select && window.isSecureContext);
+  }
+  function pickContactPhone(i){
+    navigator.contacts.select(['tel', 'name'], { multiple: false }).then(function(contacts){
+      // contacts[0].tel[0]이 비어있는데도 input.value에 그대로 넣으면 "undefined"라는
+      // 글자가 문자열로 저장돼버리는 문제가 있었음 — 실제 번호가 있을 때만 넣도록 함.
+      var tel = contacts && contacts.length && contacts[0].tel && contacts[0].tel[0];
+      if (tel){
+        var inp = document.getElementById('phoneInput' + i);
+        if (inp) inp.value = tel;
+      }
+    }).catch(function(){
+      // 사용자가 취소했거나 지원되지 않는 경우 — 조용히 무시하고 직접 입력하게 둠.
+    });
+  }
+
+  function escapeHtml(s){
+    return String(s || '').replace(/[&<>"']/g, function(c){
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+
+  // 아이콘 모양이 기기마다 안 보일 수 있어서, 확실하게 나오는 글자(TEL) 배지로 대신함.
+  function callBtnHtml(phone){
+    return '<a class="call-btn" href="tel:' + escapeHtml(phone) + '">TEL</a>';
+  }
+
+  // 업체 품목 목록을 문자로 그대로 보낼 수 있게, 등록해둔 전화번호로 문자앱을 띄워주는
+  // 버튼. 서버로 직접 문자를 보내는 게 아니라(그건 별도 문자발송 서비스/요금이 필요함),
+  // 휴대폰의 문자(SMS) 앱을 품목 내용이 미리 채워진 채로 열어주기만 하는 방식이라
+  // 추가 설정이나 비용 없이 번호가 바로 찍힌 채로 열림(탭 한 번).
+  // 예전에 줄바꿈이 다 무시되고 한 줄로 붙어서 보기 힘들었던 적이 있었는데, 그건
+  // (1) "?&body=" 처럼 물음표 뒤에 & 가 먼저 오는 잘못된 형식이었던 것, (2) 줄바꿈 글자로
+  // "\n"만 썼던 것(일부 문자 앱/통신사 전송 과정에서 "\n" 단독은 씹히고 "\r\n"(캐리지리턴
+  // +줄바꿈)이어야 제대로 인식되는 경우가 있음) 두 가지가 원인으로 보여서 같이 고침. 혹시
+  // 그래도 줄바꿈이 깨지는 기종이 있을까봐, 품목 앞에 번호(1. 2. 3. ...)도 붙여서 최소한
+  // 어디서 품목이 끊기는지는 구분되게 해둠.
+  function buildVendorItemsText(v){
+    var items = v.items || [];
+    var lines = items.map(function(it, i){
+      var txt = clean(it.text);
+      var qty = clean(it.qty);
+      return circledNumber(i + 1) + ' ' + (qty ? (txt + ' ' + qty) : txt);
+    });
+    return ['■■■ 경성티에프 ■■■', '품목 ' + items.length + '개', v.name].concat(lines).join('\r\n');
+  }
+  // 문자(SMS)는 굵게/색 같은 서식이 아예 안 먹혀서(순수 텍스트만 됨), 숫자 자체를 동그라미
+  // 안에 넣은 유니코드 글자(①②③...)를 써서 눈에 띄게 함. 50번까지만 그 글자가 있어서,
+  // 그 이상은 그냥 "(51)"처럼 괄호로 표시함(품목 50개 넘는 업체는 거의 없음).
+  function circledNumber(n){
+    if (n >= 1 && n <= 20) return String.fromCodePoint(0x2460 + (n - 1));
+    if (n >= 21 && n <= 35) return String.fromCodePoint(0x3251 + (n - 21));
+    if (n >= 36 && n <= 50) return String.fromCodePoint(0x32b1 + (n - 36));
+    return '(' + n + ')';
+  }
+  function smsBtnHtml(phone, v){
+    var body = encodeURIComponent(buildVendorItemsText(v));
+    return '<a class="call-btn" href="sms:' + escapeHtml(phone) + '?body=' + body + '">문자</a>';
+  }
+
+
+  var addVendorInput = document.getElementById('addVendorInput');
+  function addVendorFromInput(){
+    var name = (addVendorInput.value || '').trim();
+    if (!name) return;
+    if (vendorOrder.indexOf(name) !== -1){ alert('이미 있는 거래처예요.'); return; }
+    vendorOrder.push(name);
+    saveVendorOrder(vendorOrder);
+    addVendorInput.value = '';
+    renderVendorList();
+  }
+  document.getElementById('addVendorBtn').addEventListener('click', addVendorFromInput);
+  addVendorInput.addEventListener('keydown', function(evt){
+    if (evt.key === 'Enter'){ evt.preventDefault(); addVendorFromInput(); }
+  });
+
+  // ---------- 자리(영역) 표시 (두 번 터치: 왼쪽위 콕 -> 오른쪽아래 콕) ----------
+  var cropWrap = document.getElementById('cropWrap');
+  var cropDot = document.getElementById('cropDot');
+  var zoomLevel = 1;
+  var points = [];
+
+  function applyZoom(){
+    var baseW = cropStage.clientWidth;
+    cropWrap.style.width = Math.round(baseW * zoomLevel) + 'px';
+  }
+  function setZoomBtnActive(){
+    ['zoom100Btn','zoom160Btn','zoom220Btn'].forEach(function(id){
+      document.getElementById(id).classList.remove('accent');
+    });
+    var map = { 1: 'zoom100Btn', 1.6: 'zoom160Btn', 2.2: 'zoom220Btn' };
+    var btn = document.getElementById(map[zoomLevel]);
+    if (btn) btn.classList.add('accent');
+  }
+  document.getElementById('zoom100Btn').addEventListener('click', function(){ zoomLevel = 1; applyZoom(); setZoomBtnActive(); });
+  document.getElementById('zoom160Btn').addEventListener('click', function(){ zoomLevel = 1.6; applyZoom(); setZoomBtnActive(); });
+  document.getElementById('zoom220Btn').addEventListener('click', function(){ zoomLevel = 2.2; applyZoom(); setZoomBtnActive(); });
+  document.getElementById('cropResetPointsBtn').addEventListener('click', resetPoints);
+
+  var cropHandleTL = document.getElementById('cropHandleTL');
+  var cropHandleBR = document.getElementById('cropHandleBR');
+  var boxRect = null; // { x0,y0,x1,y1 } — 두 점 찍은 후 손잡이로 미세조정할 때 씀
+
+  function resetPoints(){
+    points = [];
+    boxRect = null;
+    cropDot.style.display = 'none';
+    cropBox.style.display = 'none';
+    cropHandleTL.style.display = 'none';
+    cropHandleBR.style.display = 'none';
+  }
+
+  function touchDistance(touches){
+    var dx = touches[0].clientX - touches[1].clientX;
+    var dy = touches[0].clientY - touches[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  // 두 손가락으로 오므리고 펴서 확대/축소
+  var pinchStartDist = null, pinchStartZoom = 1;
+  cropWrap.addEventListener('touchstart', function(evt){
+    if (evt.touches.length === 2){
+      pinchStartDist = touchDistance(evt.touches);
+      pinchStartZoom = zoomLevel;
+    }
+  }, { passive: true });
+  cropWrap.addEventListener('touchmove', function(evt){
+    if (evt.touches.length === 2 && pinchStartDist){
+      evt.preventDefault();
+      var d = touchDistance(evt.touches);
+      zoomLevel = Math.max(1, Math.min(3, pinchStartZoom * (d / pinchStartDist)));
+      applyZoom();
+      setZoomBtnActive();
+    }
+  }, { passive: false });
+  cropWrap.addEventListener('touchend', function(evt){
+    if (evt.touches.length < 2) pinchStartDist = null;
+  });
+
+  function drawBoxFromRect(){
+    var x0 = Math.min(boxRect.x0, boxRect.x1), y0 = Math.min(boxRect.y0, boxRect.y1);
+    var x1 = Math.max(boxRect.x0, boxRect.x1), y1 = Math.max(boxRect.y0, boxRect.y1);
+    cropBox.style.left = x0 + 'px'; cropBox.style.top = y0 + 'px';
+    cropBox.style.width = (x1 - x0) + 'px'; cropBox.style.height = (y1 - y0) + 'px';
+    cropHandleTL.style.left = boxRect.x0 + 'px'; cropHandleTL.style.top = boxRect.y0 + 'px';
+    cropHandleBR.style.left = boxRect.x1 + 'px'; cropHandleBR.style.top = boxRect.y1 + 'px';
+  }
+
+  function bindHandleDrag(handleEl, isTL){
+    function getPoint(evt){
+      var rect = cropWrap.getBoundingClientRect();
+      var t = (evt.touches && evt.touches[0]) || (evt.changedTouches && evt.changedTouches[0]) || evt;
+      return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+    }
+    function onMove(evt){
+      evt.preventDefault();
+      var p = getPoint(evt);
+      if (isTL){ boxRect.x0 = p.x; boxRect.y0 = p.y; } else { boxRect.x1 = p.x; boxRect.y1 = p.y; }
+      drawBoxFromRect();
+    }
+    function onEnd(){
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onEnd);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onEnd);
+    }
+    handleEl.addEventListener('mousedown', function(evt){
+      evt.stopPropagation(); evt.preventDefault();
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onEnd);
+    });
+    handleEl.addEventListener('touchstart', function(evt){
+      evt.stopPropagation();
+      document.addEventListener('touchmove', onMove, { passive: false });
+      document.addEventListener('touchend', onEnd);
+    }, { passive: true });
+  }
+  bindHandleDrag(cropHandleTL, true);
+  bindHandleDrag(cropHandleBR, false);
+
+  function startCrop(vendorName){
+    if (!sourceImages.length){ alert('먼저 사진을 올려주세요.'); return; }
+    pendingVendorName = vendorName;
+    var src = sourceImages[currentSourceIndex];
+    cropImg.src = src.url;
+    resetPoints();
+    zoomLevel = 1;
+    setZoomBtnActive();
+    garakOpenModal('cropCard');
+    cropCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    requestAnimationFrame(applyZoom);
+  }
+  garakRegisterModalCloser('cropCard', function(){
+    pendingVendorName = null;
+    garakDefaultClose('cropCard');
+  });
+
+  function onStageTap(evt){
+    if (!pendingVendorName) return;
+    var rect = cropWrap.getBoundingClientRect();
+    var t = (evt.changedTouches && evt.changedTouches[0]) || evt;
+    var x = t.clientX - rect.left, y = t.clientY - rect.top;
+    if (points.length >= 2) resetPoints();
+    points.push({ x: x, y: y });
+    if (points.length === 1){
+      cropDot.style.left = x + 'px'; cropDot.style.top = y + 'px'; cropDot.style.display = 'block';
+      cropBox.style.display = 'none';
+    } else {
+      cropDot.style.display = 'none';
+      boxRect = { x0: points[0].x, y0: points[0].y, x1: points[1].x, y1: points[1].y };
+      drawBoxFromRect();
+      cropBox.style.display = 'block';
+      cropHandleTL.style.display = 'block';
+      cropHandleBR.style.display = 'block';
+    }
+  }
+  // 'click'은 터치/마우스 둘 다에서 발생하므로(드래그 없이) 이거 하나로 충분함.
+  cropWrap.addEventListener('click', onStageTap);
+
+  document.getElementById('cropCancelBtn').addEventListener('click', function(){
+    garakCloseModal('cropCard');
+  });
+
+  document.getElementById('cropSaveBtn').addEventListener('click', function(){
+    if (points.length < 2 || !boxRect){
+      alert('왼쪽 위, 오른쪽 아래 두 번 콕 짚어주세요.');
+      return;
+    }
+    var x0 = Math.min(boxRect.x0, boxRect.x1), y0 = Math.min(boxRect.y0, boxRect.y1);
+    var w = Math.abs(boxRect.x1 - boxRect.x0), h = Math.abs(boxRect.y1 - boxRect.y0);
+    if (w < 10 || h < 10){
+      alert('선택한 영역이 너무 작아요. 다시 찍어주세요.');
+      return;
+    }
+    var src = sourceImages[currentSourceIndex];
+    var scale = src.img.naturalWidth / cropWrap.clientWidth;
+    var sx = x0 * scale, sy = y0 * scale, sw = w * scale, sh = h * scale;
+
+    var canvas = document.createElement('canvas');
+    canvas.width = sw; canvas.height = sh;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(src.img, sx, sy, sw, sh, 0, 0, sw, sh);
+    var dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+
+    crops[pendingVendorName] = { dataUrl: dataUrl };
+    saveCrops(crops);
+
+    garakCloseModal('cropCard');
+    renderVendorList();
+  });
+
+  // ---------- 순서대로 보기 (뷰어) ----------
+  var viewer = document.getElementById('viewer');
+  var viewerImg = document.getElementById('viewerImg');
+  var viewerName = document.getElementById('viewerName');
+  var viewerIdx = document.getElementById('viewerIdx');
+  var viewerBody = document.getElementById('viewerBody');
+  var viewList = [];
+  var viewPos = 0;
+
+  document.getElementById('startViewerBtn').addEventListener('click', function(){
+    viewList = vendorOrder.filter(function(name){ return !!crops[name]; });
+    if (!viewList.length){ alert('먼저 거래처 자리를 하나 이상 표시해주세요.'); return; }
+    viewPos = 0;
+    showViewerCard();
+    garakOpenModal('viewer');
+  });
+
+  // 거래처 목록에서 "보기"를 누르면, 그 거래처 한 장만 바로 크게 보여줌
+  // (이전/다음이나 스와이프로 다른 거래처로 넘어가는 것도 그대로 가능함).
+  function openViewerAt(name){
+    viewList = vendorOrder.filter(function(n){ return !!crops[n]; });
+    var idx = viewList.indexOf(name);
+    if (idx === -1){ alert('아직 자리 표시가 안 된 거래처예요.'); return; }
+    viewPos = idx;
+    showViewerCard();
+    garakOpenModal('viewer');
+  }
+
+  var viewerScale = 1, viewerTX = 0, viewerTY = 0;
+  function applyViewerTransform(){
+    viewerImg.style.transform = 'translate(' + viewerTX + 'px,' + viewerTY + 'px) scale(' + viewerScale + ')';
+  }
+  function resetViewerTransform(){
+    viewerScale = 1; viewerTX = 0; viewerTY = 0;
+    applyViewerTransform();
+  }
+
+  function showViewerCard(){
+    var name = viewList[viewPos];
+    viewerName.textContent = name;
+    viewerIdx.textContent = (viewPos + 1) + ' / ' + viewList.length;
+    viewerImg.src = crops[name].dataUrl;
+    resetViewerTransform();
+  }
+
+  document.getElementById('viewerCloseBtn').addEventListener('click', function(){ garakCloseModal('viewer'); });
+  document.getElementById('viewerPrevBtn').addEventListener('click', function(){
+    if (viewPos > 0){ viewPos--; showViewerCard(); }
+  });
+  document.getElementById('viewerNextBtn').addEventListener('click', function(){
+    if (viewPos < viewList.length - 1){ viewPos++; showViewerCard(); }
+  });
+
+  // 사진 확대/이동: 손가락 두 개로 오므리고 펴서 확대, 확대된 상태에서 한 손가락으로 끌면 이동.
+  // 확대가 안 된 상태(100%)에서 한 손가락으로 밀면 이전/다음 거래처로 넘어감. 두 번 톡톡 두드리면 확대/축소 전환.
+  var touchStartX = null;
+  var vPinchStartDist = null, vPinchStartScale = 1;
+  var vPanStart = null;
+  var lastTapTime = 0;
+
+  viewerBody.addEventListener('touchstart', function(evt){
+    if (evt.touches.length === 2){
+      vPinchStartDist = touchDistance(evt.touches);
+      vPinchStartScale = viewerScale;
+      touchStartX = null;
+    } else if (evt.touches.length === 1){
+      if (viewerScale > 1){
+        vPanStart = { x: evt.touches[0].clientX - viewerTX, y: evt.touches[0].clientY - viewerTY };
+      } else {
+        touchStartX = evt.touches[0].clientX;
+      }
+    }
+  }, { passive: true });
+
+  viewerBody.addEventListener('touchmove', function(evt){
+    if (evt.touches.length === 2 && vPinchStartDist){
+      evt.preventDefault();
+      var d = touchDistance(evt.touches);
+      viewerScale = Math.max(1, Math.min(4, vPinchStartScale * (d / vPinchStartDist)));
+      applyViewerTransform();
+    } else if (evt.touches.length === 1 && vPanStart){
+      evt.preventDefault();
+      viewerTX = evt.touches[0].clientX - vPanStart.x;
+      viewerTY = evt.touches[0].clientY - vPanStart.y;
+      applyViewerTransform();
+    }
+  }, { passive: false });
+
+  viewerBody.addEventListener('touchend', function(evt){
+    if (evt.touches.length < 2) vPinchStartDist = null;
+    if (evt.touches.length < 1){
+      vPanStart = null;
+      if (touchStartX !== null){
+        var dx = evt.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) >= 50){
+          if (dx < 0 && viewPos < viewList.length - 1){ viewPos++; showViewerCard(); }
+          else if (dx > 0 && viewPos > 0){ viewPos--; showViewerCard(); }
+          return;
+        }
+        // 짧게 톡 두드린 경우 더블탭 확대/축소 판정
+        var now = Date.now();
+        if (now - lastTapTime < 320){
+          if (viewerScale > 1) resetViewerTransform();
+          else { viewerScale = 2.5; applyViewerTransform(); }
+          lastTapTime = 0;
+        } else {
+          lastTapTime = now;
+        }
+      }
+    }
+  }, { passive: true });
+
+  // ---------- 초기 거래처 목록이 하나도 없으면 예시로 채워줌 ----------
+  if (!vendorOrder.length){
+    vendorOrder = ['다농마트', '우주식품', '태인성', '충북', '신아물산', '충무(금길수산)', '유창', '아침에찬', '세진or조양', '스마일', '광덕', '진양', '신흥'];
+    saveVendorOrder(vendorOrder);
+  }
+
+  renderVendorList();
+  renderVendorDatalist();
+
+  // ---------- 탭 전환 (딜리버리 앱과 같은 방식) ----------
+  var TAB_IDS = ['tabFile', 'tabToday', 'tabRegister', 'tabVendorList'];
+  function switchTab(id){
+    TAB_IDS.forEach(function(tid){
+      var el = document.getElementById(tid);
+      if (el) el.classList.toggle('hidden', tid !== id);
+    });
+    document.querySelectorAll('.tab-btn').forEach(function(btn){
+      btn.classList.toggle('active', btn.dataset.tab === id);
+    });
+    try { sessionStorage.setItem('garak.activeTab', id); } catch (e) {}
+  }
+  document.querySelectorAll('.tab-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){ switchTab(this.dataset.tab); });
+  });
+  var savedTab = null;
+  try { savedTab = sessionStorage.getItem('garak.activeTab'); } catch (e) {}
+  switchTab(TAB_IDS.indexOf(savedTab) !== -1 ? savedTab : 'tabFile');
+})();
+</script>
+</body>
+</html>
