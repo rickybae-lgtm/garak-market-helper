@@ -38,6 +38,7 @@
   .badge-dot{ width:22px; height:22px; border-radius:50%; flex:0 0 auto; display:flex; align-items:center;
     justify-content:center; font-size:13px; background:var(--surface); border:1px solid var(--line); }
   .vendor-item.done .badge-dot{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  .vendor-item.sending{ border-color:#ffc400; background:color-mix(in srgb, #ffc400 16%, var(--surface-2)); }
   .order-arrows{ display:flex; flex-direction:column; gap:2px; }
   .order-arrows button{ background:none; border:none; color:var(--sub); font-size:14px; cursor:pointer; padding:2px 4px; }
   .hidden{ display:none !important; }
@@ -153,8 +154,17 @@
       <div class="step-title">금일 사입업체 (거래처별 품목)</div>
       <div id="excelSummary" class="excel-summary"></div>
       <button type="button" class="btn sm" id="kakaoAddOpenBtn" style="margin-bottom:8px;">💬 카톡 추가주문 넣기</button>
+      <button type="button" class="btn sm accent" id="bulkSmsOpenBtn" style="margin-bottom:8px;">📨 일괄 발주 메세지</button>
       <div id="excelList"></div>
     </div>
+  </div>
+
+  <div class="viewer hidden" id="bulkSmsModal">
+    <div class="viewer-top">
+      <div><div class="vname">📨 일괄 발주 메세지</div><div class="idx">업체목록에서 체크해둔 곳 중, 오늘 품목 있고 번호도 등록된 곳만 보여줘요</div></div>
+      <button class="btn sm" id="bulkSmsCloseBtn">닫기</button>
+    </div>
+    <div id="bulkSmsBody" style="padding:10px;"></div>
   </div>
 
   <div class="viewer hidden" id="kakaoAddModal">
@@ -323,7 +333,7 @@
     }
   }
   window.addEventListener('popstate', function(){
-    var allIds = ['excelDetail', 'excelPreview', 'excelAmbiguous', 'excelIssues', 'viewer', 'cropCard', 'kakaoAddModal'];
+    var allIds = ['excelDetail', 'excelPreview', 'excelAmbiguous', 'excelIssues', 'viewer', 'cropCard', 'kakaoAddModal', 'bulkSmsModal'];
     for (var i = 0; i < allIds.length; i++){
       var mid = allIds[i];
       var el = document.getElementById(mid);
@@ -348,6 +358,17 @@
   var DATE_KEY = 'garak.date.v1';
   var PHONE_KEY = 'garak.vendorPhones.v1';
   var ALIAS_KEY = 'garak.vendorAliases.v1';
+  var BULK_SMS_KEY = 'garak.bulkSmsVendors.v1';
+
+  // 업체목록 탭에서 "항상 일괄 발주 메세지 보낼 업체"로 체크해둔 곳들. 업체 자체(이름) 기준으로
+  // 저장해두고(엑셀을 새로 불러와도 유지됨), 금일사입업체 탭에서 "일괄 발주 메세지" 버튼 누르면
+  // 여기 체크된 업체 중 오늘 품목이 있고 번호도 등록된 곳만 골라서 하나씩 문자 보낼 수 있게 보여줌.
+  function loadBulkSmsVendors(){
+    try { return JSON.parse(localStorage.getItem(BULK_SMS_KEY) || '{}'); } catch(e){ return {}; }
+  }
+  function saveBulkSmsVendors(map){
+    try { localStorage.setItem(BULK_SMS_KEY, JSON.stringify(map)); } catch(e){}
+  }
 
   // 업체명 별칭 — 경리가 정식 이름 대신 다르게(오타·축약·엉뚱한 이름 등) 적는 경우에도 같은
   // 업체로 자동 인식시키기 위함. 정식 이름은 그대로 두고, 쉼표로 구분해서 여러 개 등록 가능.
@@ -460,6 +481,7 @@
   var vendorOrder = loadVendorOrder(); // ["다농마트","우주식품", ...]
   var vendorPhones = loadPhones(); // { "다농마트": "0224070450", ... }
   var vendorAliases = loadAliases(); // { "대흥수산": "대양수산, 대흥상회" }
+  var bulkSmsVendors = loadBulkSmsVendors(); // { "다농마트": true, ... }
   var editingPhoneIndex = null;
   var editingAliasIndex = null;
   var editingNameIndex = null;
@@ -1241,6 +1263,116 @@
   });
   document.getElementById('kakaoAddCloseBtn').addEventListener('click', function(){ garakCloseModal('kakaoAddModal'); });
   garakRegisterModalCloser('kakaoAddModal', function(){ document.getElementById('kakaoAddModal').classList.add('hidden'); });
+
+  // 업체목록 탭에서 체크해둔 "일괄 발주 메세지 대상" 업체 중, 오늘(금일사입업체) 품목이 실제로
+  // 있고 전화번호도 등록된 곳만 추려서 한 화면에 쭉 보여줌. 문자 앱으로 한 번에 여러 통을
+  // 동시에 보내는 건 안드로이드/아이폰 둘 다 막아놔서(문자 보내기는 늘 한 번에 한 통씩, 사람이
+  // 직접 "보내기"를 눌러야 실제로 나감) 완전 자동 일괄발송은 안 되지만, 업체별 "문자" 버튼을
+  // 세로로 쭉 모아놔서 위에서부터 차례로 탭하면서 빠르게 훑고 내려갈 수 있게 해줌. 누른 버튼은
+  // 바로 체크 표시로 바뀌어서 어디까지 보냈는지 헷갈리지 않게 함(새로고침하면 초기화되는
+  // 일시적인 표시일 뿐, 실제 발송 여부를 추적하는 건 아님).
+  // 문자 "보내기"는 내용이 같든 다르든 안드로이드/아이폰 둘 다 사람이 직접 눌러야만 실제
+  // 전송되게 막아놔서(스팸 방지용 보안장치), 웹페이지가 그 탭 자체를 대신 할 수는 없음.
+  // 대신 "문자 앱으로 넘어갔다가 다시 이 화면으로 돌아오면" 자동으로 다음 업체 문자를
+  // 바로 열어주는 식으로 만들어서, 매번 목록에서 다음 업체 문자 버튼을 눈으로 찾아
+  // 누르는 수고를 덜어줌. 그러면 사람이 할 일은 [보내기 누르기 → 뒤로가기] 반복만 남음
+  // (문자 앱이 화면에서 사라졌다가(hidden) 다시 보이면(visible) "방금 보내고 돌아왔다"로
+  // 보고 다음 걸 엶).
+  var bulkSmsQueue = [];
+  var bulkSmsIdx = -1;
+  var bulkSmsAutoActive = false;
+  var bulkSmsLastOpenAt = 0;
+  function bulkSmsRowEl(i){
+    return document.querySelector('#bulkSmsBody [data-bulkrow="' + i + '"]');
+  }
+  function bulkSmsOpenAt(i){
+    if (i >= bulkSmsQueue.length){
+      bulkSmsAutoActive = false;
+      var statusEl = document.getElementById('bulkSmsStatus');
+      if (statusEl) statusEl.textContent = '✅ 전부 다 돌았어요. 끝!';
+      alert('✅ 일괄 발주 메세지 끝! 총 ' + bulkSmsQueue.length + '곳 다 돌았어요.');
+      return;
+    }
+    bulkSmsIdx = i;
+    bulkSmsLastOpenAt = Date.now();
+    var t = bulkSmsQueue[i];
+    var statusEl = document.getElementById('bulkSmsStatus');
+    if (statusEl) statusEl.textContent = (i + 1) + ' / ' + bulkSmsQueue.length + ' — ' + t.name + ' 문자 앱 여는 중…';
+    var row = bulkSmsRowEl(i);
+    if (row) row.classList.add('sending');
+    var a = document.createElement('a');
+    a.href = 'sms:' + encodeURIComponent(t.phone) + '?body=' + encodeURIComponent(buildVendorItemsText(t.vendor));
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+  document.addEventListener('visibilitychange', function(){
+    // 문자 앱으로 넘어갈 때 hidden, 돌아오면 visible이 됨. 방금 연 지 1초도 안 지났는데
+    // visible이 되는 건(예: 화면 깜빡임, sms: 링크가 아예 안 먹혀서 바로 되돌아온 경우 등)
+    // "진짜로 보내고 돌아온 것"이 아닐 수 있어서 그런 경우는 자동 진행을 건너뜀.
+    if (!bulkSmsAutoActive) return;
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - bulkSmsLastOpenAt < 1000) return;
+    var row = bulkSmsRowEl(bulkSmsIdx);
+    if (row){ row.classList.remove('sending'); row.classList.add('done'); }
+    setTimeout(function(){ if (bulkSmsAutoActive) bulkSmsOpenAt(bulkSmsIdx + 1); }, 500);
+  });
+  function stopBulkSmsAuto(){
+    bulkSmsAutoActive = false;
+    var statusEl = document.getElementById('bulkSmsStatus');
+    if (statusEl) statusEl.textContent = '중단했어요.';
+  }
+  function renderBulkSmsModal(){
+    var bodyEl = document.getElementById('bulkSmsBody');
+    bulkSmsAutoActive = false;
+    bulkSmsIdx = -1;
+    var allVendorsToday = {};
+    (excelGroups || []).forEach(function(g){
+      g.vendors.forEach(function(v){ allVendorsToday[v.name] = v; });
+    });
+    var targets = Object.keys(bulkSmsVendors).filter(function(n){ return bulkSmsVendors[n]; })
+      .map(function(n){ return allVendorsToday[n]; })
+      .filter(Boolean)
+      .filter(function(v){ return v.items.length > 0 && findPhoneForVendor(v.name); });
+    bulkSmsQueue = targets.map(function(v){ return { name: v.name, phone: findPhoneForVendor(v.name), vendor: v }; });
+    if (!targets.length){
+      bodyEl.innerHTML = '<div class="empty">업체목록 탭에서 "일괄 발주 메세지 대상"으로 체크해둔 업체 중, 오늘 품목이 있고 번호도 등록된 곳이 없어요.</div>';
+      return;
+    }
+    var listHtml = targets.map(function(v, i){
+      var phone = findPhoneForVendor(v.name);
+      return '<div class="vendor-item" data-bulkrow="' + i + '" style="display:flex; align-items:center; gap:8px;">' +
+        '<div class="name" style="flex:1; margin:0;">' + escapeHtml(v.name) +
+          '<div class="status">품목 ' + v.items.length + '개 · ' + escapeHtml(phone) + '</div></div>' +
+        smsBtnHtml(phone, v) +
+        '</div>';
+    }).join('');
+    bodyEl.innerHTML =
+      '<div style="display:flex; gap:8px; margin-bottom:10px;">' +
+        '<button type="button" class="btn sm accent" id="bulkSmsAutoStartBtn">▶ 자동으로 순서대로 보내기</button>' +
+        '<button type="button" class="btn sm" id="bulkSmsAutoStopBtn">⏸ 중단</button>' +
+      '</div>' +
+      '<div class="status" id="bulkSmsStatus">총 ' + targets.length + '곳. "자동으로 순서대로 보내기" 누르면 첫 업체 문자 앱이 열려요 — 보내기 누르고 돌아오면 바로 다음 업체가 열려요.</div>' +
+      '<div style="height:8px;"></div>' +
+      listHtml;
+    bodyEl.querySelectorAll('.call-btn').forEach(function(a){
+      a.addEventListener('click', function(){
+        this.textContent = '보냄✓';
+        this.style.opacity = '0.5';
+      });
+    });
+    document.getElementById('bulkSmsAutoStartBtn').addEventListener('click', function(){
+      bulkSmsAutoActive = true;
+      bulkSmsOpenAt(0);
+    });
+    document.getElementById('bulkSmsAutoStopBtn').addEventListener('click', stopBulkSmsAuto);
+  }
+  document.getElementById('bulkSmsOpenBtn').addEventListener('click', function(){
+    renderBulkSmsModal();
+    garakOpenModal('bulkSmsModal');
+  });
+  document.getElementById('bulkSmsCloseBtn').addEventListener('click', function(){ stopBulkSmsAuto(); garakCloseModal('bulkSmsModal'); });
+  garakRegisterModalCloser('bulkSmsModal', function(){ stopBulkSmsAuto(); document.getElementById('bulkSmsModal').classList.add('hidden'); });
   // 카톡 문장 분석 없이, 업체/품목/수량을 바로 손으로 타이핑해서 넣고 싶을 때 쓰는 빈 칸 추가.
   document.getElementById('kakaoAddManualBtn').addEventListener('click', function(){
     kakaoParsedRows.push({ raw: '(직접 입력)', vendorRaw: '', vendorMatched: null, item: '', qty: '' });
@@ -1889,6 +2021,11 @@
             : '<button class="btn sm" data-editalias="' + i + '">🏷 별칭 추가</button>') +
           '</div>';
       }
+      var bulkChecked = !!bulkSmsVendors[name];
+      var bulkHtml = '<label class="phone-row" style="align-items:center; gap:4px;">' +
+          '<input type="checkbox" data-bulksms="' + i + '" ' + (bulkChecked ? 'checked' : '') + '>' +
+          '<span class="status">일괄 발주 메세지 대상</span>' +
+        '</label>';
       row.innerHTML =
         '<div class="order-arrows">' +
           '<button data-up="' + i + '" ' + (i === 0 ? 'disabled' : '') + '>▲</button>' +
@@ -1900,8 +2037,17 @@
         '<button class="btn sm" data-mark="' + i + '" ' + (sourceImages.length ? '' : 'disabled') + '>' + (has ? '다시 그리기' : '자리 표시') + '</button>' +
         '<button class="btn sm danger" data-del="' + i + '">삭제</button>' +
         phoneHtml +
-        aliasHtml;
+        aliasHtml +
+        bulkHtml;
       vendorListEl.appendChild(row);
+    });
+
+    vendorListEl.querySelectorAll('[data-bulksms]').forEach(function(cb){
+      cb.addEventListener('change', function(){
+        var name = vendorOrder[+this.dataset.bulksms];
+        if (this.checked) bulkSmsVendors[name] = true; else delete bulkSmsVendors[name];
+        saveBulkSmsVendors(bulkSmsVendors);
+      });
     });
 
     vendorListEl.querySelectorAll('[data-mark]').forEach(function(b){
@@ -2028,7 +2174,8 @@
     if (crops[oldName] !== undefined){ crops[newName] = crops[oldName]; delete crops[oldName]; }
     if (vendorPhones[oldName] !== undefined){ vendorPhones[newName] = vendorPhones[oldName]; delete vendorPhones[oldName]; }
     if (vendorAliases[oldName] !== undefined){ vendorAliases[newName] = vendorAliases[oldName]; delete vendorAliases[oldName]; }
-    saveVendorOrder(vendorOrder); saveCrops(crops); savePhones(vendorPhones); saveAliases(vendorAliases);
+    if (bulkSmsVendors[oldName] !== undefined){ bulkSmsVendors[newName] = bulkSmsVendors[oldName]; delete bulkSmsVendors[oldName]; }
+    saveVendorOrder(vendorOrder); saveCrops(crops); savePhones(vendorPhones); saveAliases(vendorAliases); saveBulkSmsVendors(bulkSmsVendors);
     editingNameIndex = null;
     renderVendorList();
   }
